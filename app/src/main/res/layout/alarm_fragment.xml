@@ -118,6 +118,19 @@
         app:layout_constraintTop_toTopOf="@+id/alarm_category_tabs_container"
         app:layout_constraintBottom_toBottomOf="@+id/alarm_category_tabs_container" />
 
+
+    <com.google.android.material.button.MaterialButton
+        style="?attr/materialButtonOutlinedStyle"
+        android:id="@+id/alarm_groups_button"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_marginTop="8dp"
+        android:text="@string/alarm_groups_button"
+        app:icon="@drawable/ic_folder"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/alarm_category_tabs_container" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/alarm_recycler_view"
         android:layout_width="0dp"

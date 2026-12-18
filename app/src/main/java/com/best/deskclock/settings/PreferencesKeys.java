@@ -102,6 +102,7 @@ public class PreferencesKeys {
     // ***********
 
     public static final String KEY_ALARM_DISPLAY_CUSTOMIZATION = "key_alarm_display_customization";
+    public static final String KEY_MAKE_ME_YOUR_CLOCK = "key_make_me_your_clock";
     public static final String KEY_ALARM_FONT = "key_alarm_font";
     public static final String KEY_MATERIAL_TIME_PICKER_STYLE = "key_material_time_picker_style";
     public static final String KEY_MATERIAL_DATE_PICKER_STYLE = "key_material_date_picker_style";

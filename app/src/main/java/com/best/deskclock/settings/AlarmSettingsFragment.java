@@ -256,6 +256,10 @@ public class AlarmSettingsFragment extends BaseSettingsScreenFragment
         addPreferencesFromResource(R.xml.settings_alarm);
 
         mAlarmDisplayCustomizationPref = findPreference(KEY_ALARM_DISPLAY_CUSTOMIZATION);
+        Preference makeMeYourClockPref = findPreference(KEY_MAKE_ME_YOUR_CLOCK);
+        if (makeMeYourClockPref != null) {
+            makeMeYourClockPref.setOnPreferenceClickListener(this);
+        }
         mAlarmFontPref = findPreference(KEY_ALARM_FONT);
         mMaterialTimePickerStylePref = findPreference(KEY_MATERIAL_TIME_PICKER_STYLE);
         mMaterialDatePickerStylePref = findPreference(KEY_MATERIAL_DATE_PICKER_STYLE);
@@ -719,9 +723,41 @@ public class AlarmSettingsFragment extends BaseSettingsScreenFragment
 
             case KEY_DEFAULT_ALARM_RINGTONE ->
                 startActivity(RingtonePickerActivity.createAlarmRingtonePickerIntentForSettings(requireContext()));
+
+            case KEY_MAKE_ME_YOUR_CLOCK -> showMakeMeYourClockGuide();
         }
 
         return true;
+    }
+
+    /**
+     * v1.3 guide: Android does not let one app disable another, so this is
+     * an honest walkthrough plus a shortcut into Android's app settings.
+     */
+    private void showMakeMeYourClockGuide() {
+        CustomDialog.create(
+            requireContext(),
+            null,
+            AppCompatResources.getDrawable(requireContext(), R.drawable.ic_folder),
+            getString(R.string.make_me_your_clock_title),
+            getString(R.string.make_me_your_clock_steps),
+            null,
+            getString(R.string.open_android_app_settings),
+            (d, w) -> {
+                try {
+                    startActivity(new Intent(
+                        android.provider.Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS));
+                } catch (android.content.ActivityNotFoundException e) {
+                    startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+                }
+            },
+            getString(R.string.label_done),
+            null,
+            null,
+            null,
+            null,
+            CustomDialog.SoftInputMode.NONE
+        ).show();
     }
 
     @Override

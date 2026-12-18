@@ -104,7 +104,8 @@ public final class AlarmTimeClickHandler {
             }
 
             // Update the current alarm instance.
-            mAlarmUpdateHandler.asyncUpdateAlarm(alarm, alarm.enabled, false);
+            // Toggling one alarm on/off never syncs group settings.
+            mAlarmUpdateHandler.asyncUpdateAlarm(alarm, alarm.enabled, false, false);
 
             // When disabling a synchronized alarm, disable the entire group only if this alarm
             // is not currently firing or snoozed.

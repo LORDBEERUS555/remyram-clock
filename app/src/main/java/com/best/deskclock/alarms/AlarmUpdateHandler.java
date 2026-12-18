@@ -32,7 +32,9 @@ import com.best.deskclock.utils.Utils;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.Calendar;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -125,11 +127,29 @@ public final class AlarmUpdateHandler {
      * @param minorUpdate if true, don't affect any currently snoozed instances.
      */
     public void asyncUpdateAlarm(@NonNull Alarm alarm, boolean popToast, boolean minorUpdate) {
+        asyncUpdateAlarm(alarm, popToast, minorUpdate, true);
+    }
+
+    /**
+     * @param propagateGroupSettings if true, after saving, the synced settings
+     *                               (see {@link #copySyncedGroupSettings}) are copied to
+     *                               every other alarm sharing a group (category) with
+     *                               this one. Internal saves that must not cascade —
+     *                               group toggle-all, label sync, and propagation
+     *                               itself — pass false; that flag is the
+     *                               re-entrancy guard.
+     */
+    public void asyncUpdateAlarm(@NonNull Alarm alarm, boolean popToast, boolean minorUpdate,
+                          boolean propagateGroupSettings) {
         AppExecutors.getDiskIO().execute(() -> {
             ContentResolver cr = mAppContext.getContentResolver();
 
             // Update alarm
             alarm.updateAlarm(cr);
+
+            if (propagateGroupSettings) {
+                propagateGroupSettings(cr, alarm);
+            }
 
             if (minorUpdate) {
                 // Just update the instance in the database and update notifications.
@@ -269,9 +289,98 @@ public final class AlarmUpdateHandler {
                         alarm.fixDateIfPast();
 
                         // We reuse the existing method to update the DB and reschedule timers
-                        asyncUpdateAlarm(alarm, false, false);
+                        asyncUpdateAlarm(alarm, false, false, false);
                         LogUtils.d("Sync alarm " + alarm.id + " with label " + alarm.label);
                     }
+                }
+            }
+        });
+    }
+
+    /**
+     * Copies ONLY the synced settings from {@code source} onto {@code target}.
+     *
+     * <p>THE TIME RULE (Mal, absolute, both directions): hour, minutes,
+     * daysOfWeek and the one-shot date (year/month/day) are never copied here,
+     * so linking can never change another alarm's time. Also never copied:
+     * enabled (only the group toggle changes it, deliberately), id,
+     * categoryIds (membership is per-alarm), label and syncByLabel
+     * (identifiers, per-alarm), deleteAfterUse, pause dates, manualSortOrder,
+     * backgroundImage/blurIntensity, lock, taskName/taskUrl and timeZone.
+     */
+    static void copySyncedGroupSettings(@NonNull Alarm source, @NonNull Alarm target) {
+        target.alert = source.alert;
+        target.vibrate = source.vibrate;
+        target.vibrationPattern = source.vibrationPattern;
+        target.flash = source.flash;
+        target.crescendoDuration = source.crescendoDuration;
+        target.autoSilenceDuration = source.autoSilenceDuration;
+        target.snoozeDuration = source.snoozeDuration;
+        target.missedAlarmRepeatLimit = source.missedAlarmRepeatLimit;
+        target.alarmVolume = source.alarmVolume;
+        target.mathHardnessLevel = source.mathHardnessLevel;
+        target.disableDND = source.disableDND;
+    }
+
+    /**
+     * After an alarm in one or more groups (categories other than Default)
+     * is saved, copy its synced settings to every other member of those
+     * groups. Members are saved as minor updates, so their instances and
+     * times are never recreated or touched. Runs on the disk-IO thread.
+     */
+    private void propagateGroupSettings(@NonNull ContentResolver cr, @NonNull Alarm source) {
+        if (source.categoryIds == null) {
+            return;
+        }
+
+        Set<Long> groupIds = new HashSet<>();
+        for (long categoryId : source.categoryIds) {
+            if (categoryId != Alarm.DEFAULT_CATEGORY_ID) {
+                groupIds.add(categoryId);
+            }
+        }
+        if (groupIds.isEmpty()) {
+            return;
+        }
+
+        for (Alarm member : Alarm.getAlarms(cr, null)) {
+            if (member.id == source.id || member.categoryIds == null) {
+                continue;
+            }
+            boolean sharesGroup = false;
+            for (long categoryId : member.categoryIds) {
+                if (groupIds.contains(categoryId)) {
+                    sharesGroup = true;
+                    break;
+                }
+            }
+            if (!sharesGroup) {
+                continue;
+            }
+            copySyncedGroupSettings(source, member);
+            // Minor update, no further propagation: the re-entrancy guard.
+            asyncUpdateAlarm(member, false, true, false);
+            LogUtils.d("Group settings synced to alarm " + member.id);
+        }
+    }
+
+    /**
+     * Group master toggle: sets ONLY {@code enabled} on every member of the
+     * group, each saved through the normal major-update path so instances
+     * re-register exactly as if toggled one by one. Times and settings are
+     * never touched, and these saves never trigger settings propagation.
+     */
+    public void asyncSetGroupEnabled(long categoryId, boolean enabled) {
+        if (categoryId == Alarm.DEFAULT_CATEGORY_ID) {
+            return;
+        }
+        AppExecutors.getDiskIO().execute(() -> {
+            ContentResolver cr = mAppContext.getContentResolver();
+            for (Alarm member : Alarm.getAlarmsByCategory(cr, categoryId)) {
+                if (member.enabled != enabled) {
+                    member.enabled = enabled;
+                    member.fixDateIfPast();
+                    asyncUpdateAlarm(member, false, false, false);
                 }
             }
         });

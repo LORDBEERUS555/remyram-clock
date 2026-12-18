@@ -129,7 +129,7 @@ final class TabModel {
                     if (alarm.enabled) {
                         alarm.enabled = false;
 
-                        alarmUpdateHandler.asyncUpdateAlarm(alarm, false, false);
+                        alarmUpdateHandler.asyncUpdateAlarm(alarm, false, false, false);
                     }
                 }
             });

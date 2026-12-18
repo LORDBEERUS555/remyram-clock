@@ -8,6 +8,8 @@ import static com.best.deskclock.DeskClockApplication.getDefaultSharedPreference
 import android.app.Dialog;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.ContentUris;
+import android.content.ContentValues;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Typeface;
@@ -16,7 +18,9 @@ import android.util.TypedValue;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CompoundButton;
+import android.net.Uri;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -60,6 +64,7 @@ public class AlarmCategoryDialogFragment extends DialogFragment {
     private DialogMultiListPreferenceCustomBinding mBinding;
 
     private long[] mSelectedCategoryIds;
+    private Typeface mTypeface;
     private Button mNeutralButton;
 
     /**
@@ -109,6 +114,44 @@ public class AlarmCategoryDialogFragment extends DialogFragment {
         }
 
         mBinding = DialogMultiListPreferenceCustomBinding.inflate(getLayoutInflater());
+        mTypeface = typeface;
+
+        // v1.3: creating a group from inside the picker. The result comes
+        // back on this dialog's parent fragment manager (the edit sheet's
+        // child manager), so AlarmFragment's own listener never sees it and
+        // the insert happens exactly once, here.
+        getParentFragmentManager().setFragmentResultListener(
+            CategoryDialogFragment.REQUEST_KEY, this, (requestKey, result) -> {
+                if (result.getInt(CategoryDialogFragment.RESULT_ACTION)
+                        != CategoryDialogFragment.ACTION_SAVE) {
+                    return;
+                }
+                String name = result.getString(CategoryDialogFragment.RESULT_CATEGORY_NAME);
+                if (name == null || name.trim().isEmpty()) {
+                    return;
+                }
+                Context appContext = requireContext().getApplicationContext();
+                AppExecutors.getDiskIO().execute(() -> {
+                    ContentValues values = new ContentValues();
+                    values.put(ClockContract.CategoryColumns.NAME, name.trim());
+                    Uri newUri = appContext.getContentResolver()
+                        .insert(ClockContract.CategoryColumns.CONTENT_URI, values);
+                    if (newUri != null) {
+                        long newId = ContentUris.parseId(newUri);
+                        long[] current = getSelectedCategoryIds();
+                        long[] updated = new long[current.length + 1];
+                        System.arraycopy(current, 0, updated, 0, current.length);
+                        updated[current.length] = newId;
+                        mSelectedCategoryIds = updated;
+                    }
+                    AppExecutors.getMainThread().post(() -> {
+                        if (mBinding != null && isAdded()) {
+                            mBinding.multiSelectionListOptions.removeAllViews();
+                            loadCategoriesAndPopulate(mTypeface);
+                        }
+                    });
+                });
+            });
 
         loadCategoriesAndPopulate(typeface);
 
@@ -240,6 +283,22 @@ public class AlarmCategoryDialogFragment extends DialogFragment {
 
         updateCheckBoxesState();
         updateNeutralButtonState();
+
+        // "New group" row at the bottom of the list.
+        TextView newGroup = new TextView(requireContext());
+        newGroup.setText(R.string.new_group);
+        newGroup.setTypeface(typeface);
+        newGroup.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        newGroup.setMinHeight(minHeight);
+        newGroup.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        newGroup.setPadding(paddingStart, 0, 0, 0);
+        TypedValue selectable = new TypedValue();
+        requireContext().getTheme().resolveAttribute(
+            android.R.attr.selectableItemBackground, selectable, true);
+        newGroup.setBackgroundResource(selectable.resourceId);
+        newGroup.setOnClickListener(v -> CategoryDialogFragment.show(
+            getParentFragmentManager(), CategoryDialogFragment.newInstance()));
+        mBinding.multiSelectionListOptions.addView(newGroup);
     }
 
     private long[] getSelectedCategoryIds() {

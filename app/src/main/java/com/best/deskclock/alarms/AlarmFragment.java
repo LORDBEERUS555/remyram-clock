@@ -97,6 +97,7 @@ import com.best.deskclock.data.Weekdays;
 import com.best.deskclock.databinding.AlarmFragmentBinding;
 import com.best.deskclock.dialogfragment.AlarmDelayPickerDialogFragment;
 import com.best.deskclock.dialogfragment.AlarmVolumeDialogFragment;
+import com.best.deskclock.dialogfragment.AlarmGroupsDialogFragment;
 import com.best.deskclock.dialogfragment.CategoryDialogFragment;
 import com.best.deskclock.dialogfragment.MaterialTimePickerDialogFragment;
 import com.best.deskclock.dialogfragment.SpinnerTimePickerDialogFragment;
@@ -1323,6 +1324,15 @@ public final class AlarmFragment extends DeskClockFragment
                 mAlarmTimeClickHandler.setAlarmWithDelay(hours, minutes);
             });
 
+        parentFragmentManager.setFragmentResultListener(AlarmGroupsDialogFragment.REQUEST_KEY, viewLifecycleOwner,
+            (requestKey, result) -> {
+                long categoryId = result.getLong(AlarmGroupsDialogFragment.RESULT_CATEGORY_ID);
+                boolean enabled = result.getBoolean(AlarmGroupsDialogFragment.RESULT_ENABLED);
+                if (mAlarmUpdateHandler != null) {
+                    mAlarmUpdateHandler.asyncSetGroupEnabled(categoryId, enabled);
+                }
+            });
+
         parentFragmentManager.setFragmentResultListener(CategoryDialogFragment.REQUEST_KEY, viewLifecycleOwner,
             (requestKey, result) -> {
                 long categoryId = result.getLong(CategoryDialogFragment.RESULT_CATEGORY_ID);
@@ -1400,6 +1410,11 @@ public final class AlarmFragment extends DeskClockFragment
     }
 
     private void setupAlarmCategoryTabs() {
+        if (mBinding != null) {
+            mBinding.alarmGroupsButton.setOnClickListener(v ->
+                AlarmGroupsDialogFragment.show(getParentFragmentManager(),
+                    AlarmGroupsDialogFragment.newInstance()));
+        }
         reloadAlarmCategoryTabs();
     }
 

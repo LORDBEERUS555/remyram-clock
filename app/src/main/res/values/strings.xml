@@ -26,7 +26,7 @@
     <!-- Label "Back" -->
     <string name="label_back">Back</string>
     <!-- Label "Category" -->
-    <string name="label_category">Category</string>
+    <string name="label_category">Group</string>
     <!-- Label "Cities" -->
     <string name="label_cities">Cities</string>
     <!-- Label "Indefinitely" -->
@@ -1691,4 +1691,15 @@
     <string name="toast_message_backup_error">Backup failed</string>
     <!-- Toast message when restore fails -->
     <string name="toast_message_restore_error">Restore failed</string>
+    <string name="alarm_groups_title">Alarm groups</string>
+    <string name="alarm_groups_button">Groups</string>
+    <string name="new_group">New group</string>
+    <string name="no_groups_yet">No groups yet. Tap \"New group\", then put alarms in it from each alarm\'s Group row. Alarms in a group share settings (sound, snooze, math challenge…) — but never times: every alarm keeps its own time.</string>
+    <string name="group_member_count">%1$s (%2$d of %3$d on)</string>
+    <string name="label_done">Done</string>
+    <string name="previous_labels">Labels you\'ve used before</string>
+    <string name="make_me_your_clock_title">Make me your clock</string>
+    <string name="make_me_your_clock_summary">Turn off the other Clock app so Remy &amp; Ram Clock is your only clock</string>
+    <string name="make_me_your_clock_steps">Android won\'t let one app turn off another, so this part is your taps:\n\n1. Open Android Settings\n2. Tap Apps\n3. Tap See all apps\n4. Find the other Clock app (not Remy &amp; Ram Clock)\n5. Tap Disable, then confirm\n\nThat\'s it — Remy &amp; Ram Clock becomes your only clock. You can undo it any time in the same place (Enable).\n\nTip: delete that app\'s alarms first, or they may still be set.</string>
+    <string name="open_android_app_settings">Open Android app settings</string>
 </resources>

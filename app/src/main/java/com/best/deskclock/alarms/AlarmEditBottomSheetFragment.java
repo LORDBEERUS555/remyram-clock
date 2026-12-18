@@ -818,56 +818,22 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindCategory() {
-        if (!SettingsDAO.areAlarmsSortedByCategory(mPrefs)) {
-            mBinding.alarmCategoryLayout.setVisibility(GONE);
-            mBinding.alarmCategoryLayout.setOnClickListener(null);
-            return;
-        }
-
+        // v1.3: categories are alarm groups (linked settings + master
+        // toggle), so the Group row is always available — no longer gated
+        // behind the sort-by-category setting or pre-existing groups.
         Context appContext = requireContext().getApplicationContext();
         ContentResolver cr = appContext.getContentResolver();
 
-        AppExecutors.getDiskIO().execute(() -> {
-            boolean hasCustomCategories = false;
+        updateCategoryText(appContext, cr, mAlarm.categoryIds);
 
-            try (Cursor cursor = cr.query(
-                ClockContract.CategoryColumns.CONTENT_URI,
-                new String[]{ClockContract.CategoryColumns._ID},
-                null,
-                null,
-                null
-            )) {
-                if (cursor != null && cursor.getCount() > 0) {
-                    hasCustomCategories = true;
-                }
-            }
+        mBinding.alarmCategoryLayout.setOnClickListener(v -> {
+            Events.sendAlarmEvent(R.string.action_set_category, R.string.label_deskclock);
 
-            final boolean isCategorySelectable = hasCustomCategories;
-
-            AppExecutors.getMainThread().post(() -> {
-                if (mBinding == null || !isAdded()) {
-                    return;
-                }
-
-                if (isCategorySelectable) {
-                    updateCategoryText(appContext, cr, mAlarm.categoryIds);
-
-                    mBinding.alarmCategoryLayout.setOnClickListener(v -> {
-                        Events.sendAlarmEvent(R.string.action_set_category, R.string.label_deskclock);
-
-                        final AlarmCategoryDialogFragment fragment = AlarmCategoryDialogFragment.newInstance(mAlarm.categoryIds);
-                        AlarmCategoryDialogFragment.show(getChildFragmentManager(), fragment);
-                    });
-
-                    mBinding.alarmCategoryLayout.setVisibility(VISIBLE);
-                } else {
-                    mBinding.alarmCategoryLayout.setVisibility(GONE);
-                    mBinding.alarmCategoryLayout.setOnClickListener(null);
-
-                    mAlarm.categoryIds = new long[]{Alarm.DEFAULT_CATEGORY_ID};
-                }
-            });
+            final AlarmCategoryDialogFragment fragment = AlarmCategoryDialogFragment.newInstance(mAlarm.categoryIds);
+            AlarmCategoryDialogFragment.show(getChildFragmentManager(), fragment);
         });
+
+        mBinding.alarmCategoryLayout.setVisibility(VISIBLE);
     }
 
     private void bindRingtone() {

@@ -28,6 +28,7 @@ import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.FragmentManager;
 
 import com.best.deskclock.R;
+import com.best.deskclock.base.AppExecutors;
 import com.best.deskclock.data.City;
 import com.best.deskclock.data.DataModel;
 import com.best.deskclock.data.SettingsDAO;
@@ -38,7 +39,11 @@ import com.best.deskclock.uicomponents.CustomDialog;
 import com.best.deskclock.utils.ThemeUtils;
 import com.best.deskclock.utils.Utils;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * DialogFragment to edit either the alarm label, timer label, or city note.
@@ -232,6 +237,7 @@ public class LabelDialogFragment extends DialogFragment {
         ThemeUtils.disableAutofill(mBinding.edit);
 
         if (mIsAlarm) {
+            loadPreviousLabels(generalTypeface);
             mBinding.divider.setVisibility(VISIBLE);
 
             mBinding.syncAlarmByLabelCheckbox.setTypeface(generalTypeface);
@@ -293,6 +299,47 @@ public class LabelDialogFragment extends DialogFragment {
         mDefaultButton = null;
 
         super.onDestroyView();
+    }
+
+    /**
+     * v1.3 label picker: chips for every distinct label already used on an
+     * alarm, derived from the alarm rows themselves — no schema change.
+     * Tapping a chip fills the text field; typing a new label adds it to
+     * the pool for next time.
+     */
+    private void loadPreviousLabels(@NonNull Typeface typeface) {
+        android.content.Context appContext = requireContext().getApplicationContext();
+        AppExecutors.getDiskIO().execute(() -> {
+            Set<String> seen = new LinkedHashSet<>();
+            for (Alarm alarm : Alarm.getAlarms(appContext.getContentResolver(), null)) {
+                if (alarm.label != null && !alarm.label.trim().isEmpty()) {
+                    seen.add(alarm.label.trim());
+                }
+            }
+            List<String> labels = new ArrayList<>(seen);
+            java.util.Collections.sort(labels, String.CASE_INSENSITIVE_ORDER);
+
+            AppExecutors.getMainThread().post(() -> {
+                if (mBinding == null || !isAdded() || labels.isEmpty()) {
+                    return;
+                }
+                mBinding.previousLabelsTitle.setVisibility(VISIBLE);
+                mBinding.previousLabelsTitle.setTypeface(typeface);
+                mBinding.previousLabelsChips.setVisibility(VISIBLE);
+                for (String label : labels) {
+                    com.google.android.material.chip.Chip chip =
+                        new com.google.android.material.chip.Chip(requireContext());
+                    chip.setText(label);
+                    chip.setTypeface(typeface);
+                    chip.setCheckable(false);
+                    chip.setOnClickListener(v -> {
+                        mBinding.edit.setText(label);
+                        mBinding.edit.setSelection(label.length());
+                    });
+                    mBinding.previousLabelsChips.addView(chip);
+                }
+            });
+        });
     }
 
     /**
