@@ -9,8 +9,8 @@ android {
         applicationId = "ca.luxsoftware.remyramclock"
         minSdk = 23
         targetSdk = 37
-        versionCode = 100
-        versionName = '1.0'
+        versionCode = 101
+        versionName = '1.1'
         ndk {
             abiFilters = ['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64']
         }

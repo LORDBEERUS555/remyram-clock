@@ -8,7 +8,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" tools:ignore="Typos">
 
     <!-- This array enumerates the resource keys to all cities available to the app.
-         IDs that can be used if necessary: C231 -->
+         IDs that can be used if necessary: C393 -->
     <array name="city_ids" translatable="false">
         <item>@string/C1</item>
         <item>@string/C2</item>
@@ -364,6 +364,35 @@
         <item>@string/C361</item>
         <item>@string/C362</item>
         <item>@string/C363</item>
+        <item>@string/C364</item>
+        <item>@string/C365</item>
+        <item>@string/C366</item>
+        <item>@string/C367</item>
+        <item>@string/C368</item>
+        <item>@string/C369</item>
+        <item>@string/C370</item>
+        <item>@string/C371</item>
+        <item>@string/C372</item>
+        <item>@string/C373</item>
+        <item>@string/C374</item>
+        <item>@string/C375</item>
+        <item>@string/C376</item>
+        <item>@string/C377</item>
+        <item>@string/C378</item>
+        <item>@string/C379</item>
+        <item>@string/C380</item>
+        <item>@string/C381</item>
+        <item>@string/C382</item>
+        <item>@string/C383</item>
+        <item>@string/C384</item>
+        <item>@string/C385</item>
+        <item>@string/C386</item>
+        <item>@string/C387</item>
+        <item>@string/C388</item>
+        <item>@string/C389</item>
+        <item>@string/C390</item>
+        <item>@string/C391</item>
+        <item>@string/C392</item>
     </array>
 
     <!--
@@ -1109,4 +1138,33 @@
     <string name="C362">A<xliff:g id="separator">=</xliff:g>Adak<xliff:g id="timezone">|America/Adak</xliff:g></string>
     <!-- Format: [index]=[city name]|[timezone id] - DO NOT TRANSLATE THE TIME ZONE -->
     <string name="C363">G<xliff:g id="separator">=</xliff:g>Gambier Islands<xliff:g id="timezone">|Pacific/Gambier</xliff:g></string>
+    <string name="C364">S<xliff:g id="separator">=</xliff:g>Spokane<xliff:g id="timezone">|America/Los_Angeles</xliff:g></string>
+    <string name="C365">T<xliff:g id="separator">=</xliff:g>Tacoma<xliff:g id="timezone">|America/Los_Angeles</xliff:g></string>
+    <string name="C366">B<xliff:g id="separator">=</xliff:g>Bellevue<xliff:g id="timezone">|America/Los_Angeles</xliff:g></string>
+    <string name="C367">E<xliff:g id="separator">=</xliff:g>Everett<xliff:g id="timezone">|America/Los_Angeles</xliff:g></string>
+    <string name="C368">O<xliff:g id="separator">=</xliff:g>Olympia<xliff:g id="timezone">|America/Los_Angeles</xliff:g></string>
+    <string name="C369">B<xliff:g id="separator">=</xliff:g>Bellingham<xliff:g id="timezone">|America/Los_Angeles</xliff:g></string>
+    <string name="C370">Y<xliff:g id="separator">=</xliff:g>Yakima<xliff:g id="timezone">|America/Los_Angeles</xliff:g></string>
+    <string name="C371">K<xliff:g id="separator">=</xliff:g>Kennewick<xliff:g id="timezone">|America/Los_Angeles</xliff:g></string>
+    <string name="C372">S<xliff:g id="separator">=</xliff:g>Salem<xliff:g id="timezone">|America/Los_Angeles</xliff:g></string>
+    <string name="C373">E<xliff:g id="separator">=</xliff:g>Eugene<xliff:g id="timezone">|America/Los_Angeles</xliff:g></string>
+    <string name="C374">B<xliff:g id="separator">=</xliff:g>Bend<xliff:g id="timezone">|America/Los_Angeles</xliff:g></string>
+    <string name="C375">M<xliff:g id="separator">=</xliff:g>Medford<xliff:g id="timezone">|America/Los_Angeles</xliff:g></string>
+    <string name="C376">K<xliff:g id="separator">=</xliff:g>Kelowna<xliff:g id="timezone">|America/Vancouver</xliff:g></string>
+    <string name="C377">K<xliff:g id="separator">=</xliff:g>Kamloops<xliff:g id="timezone">|America/Vancouver</xliff:g></string>
+    <string name="C378">A<xliff:g id="separator">=</xliff:g>Abbotsford<xliff:g id="timezone">|America/Vancouver</xliff:g></string>
+    <string name="C379">N<xliff:g id="separator">=</xliff:g>Nanaimo<xliff:g id="timezone">|America/Vancouver</xliff:g></string>
+    <string name="C380">P<xliff:g id="separator">=</xliff:g>Prince George<xliff:g id="timezone">|America/Vancouver</xliff:g></string>
+    <string name="C381">W<xliff:g id="separator">=</xliff:g>Whistler<xliff:g id="timezone">|America/Vancouver</xliff:g></string>
+    <string name="C382">F<xliff:g id="separator">=</xliff:g>Fort St. James<xliff:g id="timezone">|America/Vancouver</xliff:g></string>
+    <string name="C383">V<xliff:g id="separator">=</xliff:g>Victoria<xliff:g id="timezone">|America/Vancouver</xliff:g></string>
+    <string name="C384">R<xliff:g id="separator">=</xliff:g>Red Deer<xliff:g id="timezone">|America/Edmonton</xliff:g></string>
+    <string name="C385">L<xliff:g id="separator">=</xliff:g>Lethbridge<xliff:g id="timezone">|America/Edmonton</xliff:g></string>
+    <string name="C386">B<xliff:g id="separator">=</xliff:g>Boise<xliff:g id="timezone">|America/Boise</xliff:g></string>
+    <string name="C387">C<xliff:g id="separator">=</xliff:g>Coeur d\'Alene<xliff:g id="timezone">|America/Los_Angeles</xliff:g></string>
+    <string name="C388">M<xliff:g id="separator">=</xliff:g>Missoula<xliff:g id="timezone">|America/Denver</xliff:g></string>
+    <string name="C389">B<xliff:g id="separator">=</xliff:g>Billings<xliff:g id="timezone">|America/Denver</xliff:g></string>
+    <string name="C390">W<xliff:g id="separator">=</xliff:g>Whitehorse<xliff:g id="timezone">|America/Whitehorse</xliff:g></string>
+    <string name="C391">Y<xliff:g id="separator">=</xliff:g>Yellowknife<xliff:g id="timezone">|America/Yellowknife</xliff:g></string>
+    <string name="C392">J<xliff:g id="separator">=</xliff:g>Juneau<xliff:g id="timezone">|America/Juneau</xliff:g></string>
 </resources>
