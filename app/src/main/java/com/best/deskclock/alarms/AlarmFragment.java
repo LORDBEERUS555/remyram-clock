@@ -57,6 +57,7 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.widget.Toolbar;
 
 import androidx.annotation.NonNull;
@@ -131,6 +132,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * A fragment that displays a list of alarm time and allows interaction with them.
@@ -184,6 +186,11 @@ public final class AlarmFragment extends DeskClockFragment
     private boolean mIsUiTransitioning = false;
     private boolean mGlobalHasActiveAlarms = false;
     private boolean mIsReordering = false;
+    // v1.4 Link Flow bar state: whether the bar is up, and the last name
+    // suggestion the adapter sent (so a late name refresh never stomps a
+    // name Mal has typed himself).
+    private boolean mIsLinkBarShowing = false;
+    private String mLastLinkNameSuggestion = "";
     private boolean mAreSettingsChanged = false;
     private final SharedPreferences.OnSharedPreferenceChangeListener mPrefListener = (prefs, key) -> {
         if (key != null) {
@@ -457,6 +464,46 @@ public final class AlarmFragment extends DeskClockFragment
         );
 
         mBinding.alarmRecyclerView.setAdapter(mItemAdapter);
+
+        // v1.4 Link Flow: the adapter owns the selection state; this
+        // fragment owns the link bar (name field, count, confirm/cancel)
+        // and hands confirmed saves to the update handler.
+        mItemAdapter.setLinkModeListener(new AlarmAdapter.LinkModeListener() {
+            @Override
+            public void onLinkModeChanged(boolean active, @NonNull String suggestedName, int linkedCount) {
+                updateLinkBar(active, suggestedName, linkedCount);
+            }
+
+            @Override
+            public void onLinkSaveRequested(long mainAlarmId, long existingCategoryId,
+                                            @NonNull Set<Long> selectedIds, @NonNull String setName) {
+                if (mAlarmUpdateHandler != null) {
+                    mAlarmUpdateHandler.asyncSaveLinkSet(mainAlarmId, existingCategoryId,
+                        selectedIds, setName, (categoryId, name, dissolved) -> {
+                            if (isAdded()) {
+                                Toast.makeText(requireContext(), dissolved
+                                        ? getString(R.string.link_removed)
+                                        : getString(R.string.link_saved, name),
+                                    Toast.LENGTH_LONG).show();
+                            }
+                        });
+                }
+            }
+        });
+
+        mBinding.linkDoneButton.setOnClickListener(v -> {
+            Utils.performHapticFeedback(v, isVibrationsEnabled(), HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+            if (mItemAdapter != null && mBinding.linkSetName.getText() != null) {
+                mItemAdapter.confirmLinkMode(mBinding.linkSetName.getText().toString());
+            }
+        });
+
+        mBinding.linkCancelButton.setOnClickListener(v -> {
+            Utils.performHapticFeedback(v, isVibrationsEnabled(), HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+            if (mItemAdapter != null) {
+                mItemAdapter.cancelLinkMode();
+            }
+        });
 
         // v1.3.2: in grid layouts (tablet / wide landscape) a label section
         // header spans the full width; alarms keep one span each.
@@ -929,6 +976,11 @@ public final class AlarmFragment extends DeskClockFragment
             return false;
         }
 
+        // v1.4: no reordering mid link-selection.
+        if (mItemAdapter != null && mItemAdapter.isInLinkMode()) {
+            return false;
+        }
+
         return SORT_ALARM_MANUALLY.equals(mSortingPref);
     }
 
@@ -945,7 +997,9 @@ public final class AlarmFragment extends DeskClockFragment
 
         return !(bottomSheet != null && bottomSheet.isAdded())
             && !(delayDialog != null && delayDialog.isAdded())
-            && !itemHolder.item.lock;
+            && !itemHolder.item.lock
+            // v1.4: no swipe-deleting mid link-selection.
+            && (mItemAdapter == null || !mItemAdapter.isInLinkMode());
     }
 
     @Override
@@ -1420,6 +1474,41 @@ public final class AlarmFragment extends DeskClockFragment
                     });
                 });
             });
+    }
+
+    /**
+     * v1.4 Link Flow: shows/hides the link bar and keeps its fields in
+     * sync with the adapter's selection state. The name field is only
+     * written when the bar first appears or while it still holds the
+     * previous suggestion untouched — never over Mal's own typing.
+     */
+    private void updateLinkBar(boolean active, @NonNull String suggestedName, int linkedCount) {
+        if (mBinding == null) {
+            return;
+        }
+
+        mBinding.linkModeBar.setVisibility(active ? VISIBLE : GONE);
+
+        if (!active) {
+            mIsLinkBarShowing = false;
+            mLastLinkNameSuggestion = "";
+            return;
+        }
+
+        String currentName = mBinding.linkSetName.getText() != null
+            ? mBinding.linkSetName.getText().toString()
+            : "";
+
+        if (!mIsLinkBarShowing || currentName.equals(mLastLinkNameSuggestion)) {
+            mBinding.linkSetName.setText(suggestedName);
+            if (!suggestedName.isEmpty()) {
+                mBinding.linkSetName.setSelection(suggestedName.length());
+            }
+        }
+
+        mIsLinkBarShowing = true;
+        mLastLinkNameSuggestion = suggestedName;
+        mBinding.linkSelectedCount.setText(getString(R.string.link_count, linkedCount));
     }
 
     private void setupAlarmCategoryTabs() {

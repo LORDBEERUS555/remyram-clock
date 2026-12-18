@@ -83,6 +83,7 @@
         android:maxLines="1"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toStartOf="@+id/on_off_button"
+        app:layout_goneMarginEnd="56dp"
         app:layout_constrainedWidth="true"
         app:layout_constraintHorizontal_bias="0.0"
         app:layout_constraintTop_toBottomOf="@+id/alarm_label"
@@ -156,5 +157,21 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constrainedWidth="true"
         tools:text="@string/alarm_alert_dismiss_and_delete_text_button" />
+
+    <!-- v1.4 Link Flow: selection circle shown instead of the switch while
+         link-selection mode is active (star on the main alarm, filled circle
+         on linked alarms, outline circle on the rest). -->
+    <ImageView
+        android:id="@+id/link_circle"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginEnd="12dp"
+        android:padding="7dp"
+        android:contentDescription="@null"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        tools:visibility="visible" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

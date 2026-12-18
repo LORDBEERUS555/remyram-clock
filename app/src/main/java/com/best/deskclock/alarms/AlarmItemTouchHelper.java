@@ -215,6 +215,15 @@ public class AlarmItemTouchHelper extends ItemTouchHelper.SimpleCallback {
     }
 
     @Override
+    public boolean isLongPressDragEnabled() {
+        // v1.4: long-press on an alarm row now opens the link-flow menu
+        // ("Make this my main" / "Edit linked alarms"), so it no longer
+        // starts a drag. Deliberate trade: Mal's confirmed link flow owns
+        // the long-press; manual drag-reorder retired with it.
+        return false;
+    }
+
+    @Override
     public float getSwipeThreshold(@NonNull RecyclerView.ViewHolder viewHolder) {
         View itemView = viewHolder.itemView;
 

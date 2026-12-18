@@ -1231,6 +1231,35 @@ public final class SettingsDAO {
     }
 
     /**
+     * v1.4 (Link Flow): the MAIN (anchor) alarm of a linked set. A linked
+     * set is an ordinary alarm group (a row in the categories table) plus
+     * this preference recording which member alarm is its main, keyed by
+     * category ID — so the flow needs no database schema change. Sets made
+     * through the old group dialogs have no recorded main and are left
+     * alone by the link flow's housekeeping.
+     *
+     * @return the main alarm's ID, or {@link Alarm#INVALID_ID} when the
+     * category is not a linked set.
+     */
+    public static long getLinkMainAlarmId(@NonNull SharedPreferences prefs, long categoryId) {
+        return prefs.getLong(KEY_LINK_MAIN_ALARM_PREFIX + categoryId, Alarm.INVALID_ID);
+    }
+
+    /**
+     * Records (or replaces) the main alarm of a linked set.
+     */
+    public static void setLinkMainAlarmId(@NonNull SharedPreferences prefs, long categoryId, long alarmId) {
+        prefs.edit().putLong(KEY_LINK_MAIN_ALARM_PREFIX + categoryId, alarmId).apply();
+    }
+
+    /**
+     * Forgets the main alarm of a linked set (the set has been dissolved).
+     */
+    public static void clearLinkMainAlarmId(@NonNull SharedPreferences prefs, long categoryId) {
+        prefs.edit().remove(KEY_LINK_MAIN_ALARM_PREFIX + categoryId).apply();
+    }
+
+    /**
      * @return {@code true} if the app should automatically switch to a newly created category tab; {@code false} otherwise.
      */
     public static boolean shouldSwitchToNewCategory(@NonNull SharedPreferences prefs) {

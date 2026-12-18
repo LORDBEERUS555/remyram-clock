@@ -1707,4 +1707,18 @@
     <string name="label_section_set_main">Set as main label</string>
     <string name="main_label_set">%1$s is now your main label. New alarms will start with it.</string>
     <string name="main_label_cleared">Main label cleared</string>
+    <string name="link_make_main">Make this my main</string>
+    <string name="link_edit_linked">Edit linked alarms</string>
+    <string name="link_set_name_hint">Set name</string>
+    <string name="link_done">Link them</string>
+    <string name="link_cancel">Cancel linking</string>
+    <string name="link_count">%1$d linked</string>
+    <string name="link_main_badge">Your main alarm</string>
+    <string name="link_circle_link">Link this alarm to the main</string>
+    <string name="link_circle_unlink">Unlink this alarm</string>
+    <string name="link_saved">Linked as %1$s — these alarms share settings and switch together now. Times stay their own.</string>
+    <string name="link_removed">Link removed — those alarms are on their own again</string>
+    <string name="link_none_selected">Tap the circles on the alarms you want to link first</string>
+    <string name="link_name_needed">Give the set a name first</string>
+    <string name="link_search_active">Exit search to link alarms</string>
 </resources>

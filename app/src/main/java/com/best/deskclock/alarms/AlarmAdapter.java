@@ -9,16 +9,19 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.widget.PopupMenu;
 import androidx.core.view.HapticFeedbackConstantsCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.best.deskclock.DeskClockApplication;
 import com.best.deskclock.R;
+import com.best.deskclock.base.AppExecutors;
 import com.best.deskclock.data.SettingsDAO;
 import com.best.deskclock.data.Weekdays;
 import com.best.deskclock.databinding.AlarmItemBinding;
@@ -33,11 +36,13 @@ import com.google.android.material.color.MaterialColors;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TimeZone;
 
 public class AlarmAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
@@ -311,6 +316,227 @@ public class AlarmAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
         rebuildRows();
         notifyDataSetChanged();
+    }
+
+    // *******************************************************************
+    // ** v1.4 — LINK FLOW (Mal's design) **
+    //
+    // Long-press an alarm → "Make this my main" → the alarm becomes the
+    // MAIN (anchor) and every other row grows a little circle: tap circles
+    // to link/unlink alarms to the main, then confirm from the link bar
+    // ("boom"). The adapter owns only the SELECTION state (by alarm ID, so
+    // it survives list reloads); the actual save is delegated to the
+    // fragment's AlarmUpdateHandler.asyncSaveLinkSet via the listener,
+    // where the set is modelled on the existing group machinery.
+    // *******************************************************************
+
+    private long mLinkMainAlarmId = Alarm.INVALID_ID;
+    private long mLinkCategoryId = -1;
+    private final Set<Long> mLinkSelectedIds = new HashSet<>();
+    private String mLinkSuggestedName = "";
+    private LinkModeListener mLinkModeListener;
+
+    public interface LinkModeListener {
+        /** The link bar should show/hide and refresh its name suggestion + count. */
+        void onLinkModeChanged(boolean active, @NonNull String suggestedName, int linkedCount);
+
+        /** Mal confirmed ("boom"): persist the set via the update handler. */
+        void onLinkSaveRequested(long mainAlarmId, long existingCategoryId,
+                                 @NonNull Set<Long> selectedIds, @NonNull String setName);
+    }
+
+    public void setLinkModeListener(@Nullable LinkModeListener listener) {
+        mLinkModeListener = listener;
+    }
+
+    public boolean isInLinkMode() {
+        return mLinkMainAlarmId != Alarm.INVALID_ID;
+    }
+
+    public boolean isLinkMain(long alarmId) {
+        return isInLinkMode() && alarmId == mLinkMainAlarmId;
+    }
+
+    public boolean isLinkSelected(long alarmId) {
+        return mLinkSelectedIds.contains(alarmId);
+    }
+
+    /**
+     * Long-press on an alarm row: the entry point of the link flow. Shows
+     * "Make this my main" — or "Edit linked alarms" when the alarm already
+     * anchors a linked set, which re-opens the selection on that set.
+     */
+    public void onAlarmLongPressed(@NonNull View anchor, @NonNull AlarmItemHolder itemHolder) {
+        if (isInLinkMode() || itemHolder.item == null) {
+            return;
+        }
+
+        if (!mCurrentQuery.trim().isEmpty()) {
+            // Linking from a filtered list would hide most of the circles.
+            Toast.makeText(mContext, R.string.link_search_active, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        final Alarm alarm = itemHolder.item;
+        final long existingSetId = findLinkSetIdWhereMain(alarm);
+
+        PopupMenu menu = new PopupMenu(anchor.getContext(), anchor);
+        menu.getMenu().add(0, 1, 0,
+            existingSetId > 0 ? R.string.link_edit_linked : R.string.link_make_main);
+        menu.setOnMenuItemClickListener(item -> {
+            Utils.performHapticFeedback(
+                anchor, mHaptics.isVibrationsEnabled(), HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+            enterLinkMode(alarm, existingSetId);
+            return true;
+        });
+        menu.show();
+    }
+
+    /** The linked set this alarm anchors, or -1 when it is not a main. */
+    private long findLinkSetIdWhereMain(@NonNull Alarm alarm) {
+        if (alarm.categoryIds == null) {
+            return -1;
+        }
+        SharedPreferences prefs = DeskClockApplication.getDefaultSharedPreferences(mContext);
+        for (long categoryId : alarm.categoryIds) {
+            if (categoryId != Alarm.DEFAULT_CATEGORY_ID
+                && SettingsDAO.getLinkMainAlarmId(prefs, categoryId) == alarm.id) {
+                return categoryId;
+            }
+        }
+        return -1;
+    }
+
+    private void enterLinkMode(@NonNull Alarm mainAlarm, long existingCategoryId) {
+        mLinkMainAlarmId = mainAlarm.id;
+        mLinkCategoryId = existingCategoryId;
+        mLinkSelectedIds.clear();
+
+        if (existingCategoryId > 0) {
+            // Re-editing: the circles start from the set's current members.
+            for (AlarmItemHolder holder : mAllItems) {
+                Alarm member = holder.item;
+                if (member != null && member.id != mainAlarm.id
+                    && containsCategoryId(member.categoryIds, existingCategoryId)) {
+                    mLinkSelectedIds.add(member.id);
+                }
+            }
+        }
+
+        mLinkSuggestedName = mainAlarm.label != null ? mainAlarm.label.trim() : "";
+        notifyLinkModeChanged();
+        notifyDataSetChanged();
+
+        if (existingCategoryId > 0) {
+            // The set's real name wins over the label guess (it may have
+            // been renamed since creation); fetch it off the main thread
+            // and refresh the suggestion if the flow is still open.
+            AppExecutors.getDiskIO().execute(() -> {
+                String name = Alarm.getCategories(mContext.getContentResolver())
+                    .get(existingCategoryId);
+                if (name != null) {
+                    AppExecutors.getMainThread().post(() -> {
+                        if (isInLinkMode() && mLinkCategoryId == existingCategoryId) {
+                            mLinkSuggestedName = name;
+                            notifyLinkModeChanged();
+                        }
+                    });
+                }
+            });
+        }
+    }
+
+    /** A tap on a row while link mode is active toggles that row's circle. */
+    public void onLinkRowClicked(@NonNull AlarmItemHolder itemHolder) {
+        if (!isInLinkMode() || itemHolder.item == null) {
+            return;
+        }
+
+        long alarmId = itemHolder.item.id;
+        if (alarmId == mLinkMainAlarmId) {
+            // The main is the anchor; it cannot be unlinked from itself.
+            return;
+        }
+
+        if (!mLinkSelectedIds.remove(alarmId)) {
+            mLinkSelectedIds.add(alarmId);
+        }
+
+        for (int i = 0; i < mRows.size(); i++) {
+            if (mRows.get(i).holder == itemHolder) {
+                notifyItemChanged(i);
+                break;
+            }
+        }
+        notifyLinkModeChanged();
+    }
+
+    /**
+     * The link bar's confirm button ("boom"). The name comes from the bar's
+     * text field (pre-filled with the main alarm's label). A brand-new set
+     * needs at least one linked alarm; re-editing an existing set with
+     * every circle emptied dissolves the set instead.
+     */
+    public void confirmLinkMode(@NonNull String nameFromBar) {
+        if (!isInLinkMode()) {
+            return;
+        }
+
+        final String name = nameFromBar.trim();
+        final boolean editingExisting = mLinkCategoryId > 0;
+
+        if (mLinkSelectedIds.isEmpty() && !editingExisting) {
+            Toast.makeText(mContext, R.string.link_none_selected, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!mLinkSelectedIds.isEmpty() && name.isEmpty()) {
+            Toast.makeText(mContext, R.string.link_name_needed, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        final long mainId = mLinkMainAlarmId;
+        final long categoryId = mLinkCategoryId;
+        final Set<Long> selected = new HashSet<>(mLinkSelectedIds);
+
+        exitLinkMode();
+
+        if (mLinkModeListener != null) {
+            mLinkModeListener.onLinkSaveRequested(mainId, categoryId, selected, name);
+        }
+    }
+
+    public void cancelLinkMode() {
+        if (isInLinkMode()) {
+            exitLinkMode();
+        }
+    }
+
+    private void exitLinkMode() {
+        mLinkMainAlarmId = Alarm.INVALID_ID;
+        mLinkCategoryId = -1;
+        mLinkSelectedIds.clear();
+        mLinkSuggestedName = "";
+        notifyLinkModeChanged();
+        notifyDataSetChanged();
+    }
+
+    private void notifyLinkModeChanged() {
+        if (mLinkModeListener != null) {
+            mLinkModeListener.onLinkModeChanged(
+                isInLinkMode(), mLinkSuggestedName, mLinkSelectedIds.size());
+        }
+    }
+
+    private static boolean containsCategoryId(@Nullable long[] categoryIds, long categoryId) {
+        if (categoryIds == null) {
+            return false;
+        }
+        for (long id : categoryIds) {
+            if (id == categoryId) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Nullable

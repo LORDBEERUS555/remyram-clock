@@ -130,6 +130,7 @@ public class PreferencesKeys {
     public static final String KEY_ENABLE_ALARM_SORTING_BY_CATEGORY = "key_enable_alarm_sorting_by_category";
     public static final String KEY_DEFAULT_ALARM_CATEGORY = "key_default_alarm_category";
     public static final String KEY_MAIN_ALARM_LABEL = "key_main_alarm_label";
+    public static final String KEY_LINK_MAIN_ALARM_PREFIX = "key_link_main_alarm_";
     public static final String KEY_SWITCH_TO_NEW_CATEGORY = "key_switch_to_new_category";
     public static final String KEY_DISPLAY_ENABLED_ALARM_BADGE = "key_display_enabled_alarm_badge";
     public static final String KEY_DELETE_ALARMS_WITH_CATEGORY = "key_delete_alarms_with_category";

@@ -10,6 +10,7 @@ import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -33,6 +34,7 @@ import com.best.deskclock.utils.FormattedTextUtils;
 import com.best.deskclock.utils.RingtoneUtils;
 import com.best.deskclock.utils.ThemeUtils;
 import com.best.deskclock.utils.Utils;
+import com.google.android.material.color.MaterialColors;
 
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
@@ -72,6 +74,15 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         UiConfig.Haptics haptics = mAdapter.getHaptics();
 
         itemView.setOnClickListener(v -> {
+            // v1.4: in link-selection mode a row tap toggles the row's
+            // circle instead of opening the edit sheet.
+            if (mAdapter.isInLinkMode()) {
+                Utils.performHapticFeedback(
+                    v, haptics.isVibrationsEnabled(), HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+                mAdapter.onLinkRowClicked(mItemHolder);
+                return;
+            }
+
             long currentTime = SystemClock.elapsedRealtime();
 
             if (currentTime - mLastClickTime >= Utils.MIN_CLICK_INTERVAL) {
@@ -80,8 +91,26 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
             }
         });
 
+        // v1.4: long-press on a row opens the link-flow menu
+        // ("Make this my main" / "Edit linked alarms").
+        itemView.setOnLongClickListener(v -> {
+            if (mAdapter.isInLinkMode()) {
+                return false;
+            }
+            mAdapter.onAlarmLongPressed(v, mItemHolder);
+            return true;
+        });
+
         // Clock handler
         mBinding.digitalClock.setOnClickListener(v -> {
+            // v1.4: in link mode the clock is part of the row's tap target.
+            if (mAdapter.isInLinkMode()) {
+                Utils.performHapticFeedback(
+                    v, haptics.isVibrationsEnabled(), HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+                mAdapter.onLinkRowClicked(mItemHolder);
+                return;
+            }
+
             long currentTime = SystemClock.elapsedRealtime();
 
             if (currentTime - mLastClickTime >= Utils.MIN_CLICK_INTERVAL) {
@@ -90,6 +119,10 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
             }
         });
         mBinding.digitalClock.setOnLongClickListener(v -> {
+            if (mAdapter.isInLinkMode()) {
+                // No delay picker mid-selection.
+                return true;
+            }
             v.getParent().requestDisallowInterceptTouchEvent(true);
             mItemHolder.getAlarmTimeClickHandler().onClockLongClicked(mItemHolder.item);
             return true;
@@ -139,6 +172,9 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         bindUpcomingDate(alarm, alarmInstance);
         bindPreemptiveDismissButton(alarm, alarmInstance);
         bindAlphaAnimation(alarm);
+        // Last on purpose: link mode overrides the right-hand column
+        // (switch + dismiss button) with the selection circle.
+        bindLinkCircle(alarm);
 
         itemView.setContentDescription(mBinding.digitalClock.getText() + " " + alarm.getLabelOrDefault(mContext));
     }
@@ -235,6 +271,43 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
                 mBinding.alarmLabel.setContentDescription(finalText);
             });
         });
+    }
+
+    /**
+     * v1.4 Link Flow: while link-selection mode is active, the switch and
+     * the preemptive-dismiss button make way for the selection circle —
+     * a filled star on the main (anchor) alarm, a filled circle on linked
+     * alarms, an outline circle on the rest. Outside link mode the circle
+     * is hidden and the switch is restored (holders are recycled).
+     */
+    private void bindLinkCircle(@NonNull Alarm alarm) {
+        if (!mAdapter.isInLinkMode()) {
+            mBinding.linkCircle.setVisibility(GONE);
+            mBinding.onOffButton.setVisibility(VISIBLE);
+            return;
+        }
+
+        mBinding.onOffButton.setVisibility(GONE);
+        mBinding.preemptiveDismissButton.setVisibility(GONE);
+        mBinding.linkCircle.setVisibility(VISIBLE);
+
+        int tint = MaterialColors.getColor(
+            mBinding.linkCircle, androidx.appcompat.R.attr.colorPrimary, Color.BLACK);
+        mBinding.linkCircle.setImageTintList(ColorStateList.valueOf(tint));
+
+        if (mAdapter.isLinkMain(alarm.id)) {
+            mBinding.linkCircle.setImageResource(R.drawable.ic_star_filled);
+            mBinding.linkCircle.setContentDescription(
+                mContext.getString(R.string.link_main_badge));
+        } else if (mAdapter.isLinkSelected(alarm.id)) {
+            mBinding.linkCircle.setImageResource(R.drawable.ic_link_circle_filled);
+            mBinding.linkCircle.setContentDescription(
+                mContext.getString(R.string.link_circle_unlink));
+        } else {
+            mBinding.linkCircle.setImageResource(R.drawable.ic_link_circle_outline);
+            mBinding.linkCircle.setContentDescription(
+                mContext.getString(R.string.link_circle_link));
+        }
     }
 
     private void bindOnOffSwitch(@NonNull Alarm alarm) {
