@@ -1704,6 +1704,7 @@
     <string name="open_android_app_settings">Open Android app settings</string>
     <string name="label_section_no_label">No label</string>
     <string name="label_section_main">Main label</string>
+    <string name="label_section_set_main">Set as main label</string>
     <string name="main_label_set">%1$s is now your main label. New alarms will start with it.</string>
     <string name="main_label_cleared">Main label cleared</string>
 </resources>

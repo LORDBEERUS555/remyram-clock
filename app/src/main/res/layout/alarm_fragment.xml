@@ -140,7 +140,7 @@
         android:overScrollMode="never"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/alarm_category_tabs_container"
+        app:layout_constraintTop_toBottomOf="@+id/alarm_groups_button"
         app:layout_constraintBottom_toBottomOf="parent"
         tools:listitem="@layout/alarm_item" />
 

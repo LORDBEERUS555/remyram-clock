@@ -276,18 +276,26 @@ public class AlarmAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             : title);
 
         final String label = row.label;
-        holder.bind(title, row.main, mFonts.bold(), pinColor, label == null ? null : v -> {
-            Utils.performHapticFeedback(
-                v, mHaptics.isVibrationsEnabled(), HapticFeedbackConstantsCompat.VIRTUAL_KEY);
-            toggleMainLabel(label);
-            return true;
-        });
+        holder.bind(title, row.main, mFonts.bold(), pinColor,
+            label == null ? null : v -> {
+                onMainLabelToggleRequested(v, label);
+                return true;
+            },
+            label == null ? null : v -> onMainLabelToggleRequested(v, label));
+    }
+
+    /** Shared entry point for the header star tap and the header long-press. */
+    private void onMainLabelToggleRequested(@NonNull android.view.View view, @NonNull String label) {
+        Utils.performHapticFeedback(
+            view, mHaptics.isVibrationsEnabled(), HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+        toggleMainLabel(label);
     }
 
     /**
-     * Long-press on a label section header: mark that label as the main one
-     * (pinned to the top; new alarms start with it), or clear it when the
-     * section already is the main one.
+     * Tapping the star on a label section header (or long-pressing the
+     * header): mark that label as the main one (pinned to the top; new
+     * alarms start with it), or clear it when the section already is the
+     * main one.
      */
     private void toggleMainLabel(@NonNull String label) {
         SharedPreferences prefs = DeskClockApplication.getDefaultSharedPreferences(mContext);

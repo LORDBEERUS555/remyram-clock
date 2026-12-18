@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     v1.3.2: header row for one label section in the alarm list.
+    v1.3.3: the main-label star is now an always-visible tappable button
+    (outline = not main, filled = main) instead of a hidden pin that only
+    appeared after a long-press nobody could discover.
     SPDX-License-Identifier: GPL-3.0-only
 -->
 
@@ -12,25 +15,27 @@
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="16dp"
-    android:paddingTop="16dp"
+    android:paddingStart="8dp"
+    android:paddingTop="10dp"
     android:paddingEnd="16dp"
-    android:paddingBottom="6dp">
+    android:paddingBottom="2dp">
 
-    <ImageView
-        android:id="@+id/section_main_pin"
-        android:layout_width="18dp"
-        android:layout_height="18dp"
-        android:layout_marginEnd="6dp"
-        android:contentDescription="@null"
-        android:src="@drawable/ic_star_filled"
-        android:visibility="gone"
-        tools:visibility="visible" />
+    <ImageButton
+        android:id="@+id/section_main_star"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="2dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/label_section_set_main"
+        android:padding="11dp"
+        android:src="@drawable/ic_star_outline"
+        tools:src="@drawable/ic_star_filled" />
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/section_title"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_weight="1"
         android:ellipsize="end"
         android:maxLines="1"
         android:textSize="15sp"
