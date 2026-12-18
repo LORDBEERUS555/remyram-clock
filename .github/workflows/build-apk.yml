@@ -39,7 +39,7 @@ jobs:
 
       - name: Rename APK
         run: |
-          cp app/build/outputs/apk/release/RemyRamClock_1.0-release.apk RemyRamClock.apk
+          cp app/build/outputs/apk/release/RemyRamClock_*-release.apk RemyRamClock.apk
           ls -la RemyRamClock.apk
 
       - name: Upload APK artifact
