@@ -128,7 +128,11 @@ public class RingtoneUtils {
      *
      * <p>The bag persists across calls (and reboots) in the default SharedPreferences.
      * Entries that are no longer part of {@code pool} are dropped; when the bag runs out
-     * it is refilled with a freshly shuffled copy of the whole pool.</p>
+     * it is refilled with a freshly shuffled copy of the whole pool. On refill, if the
+     * first entry of the fresh bag happens to be the sound picked last, it is swapped
+     * with the second entry (when the pool has more than one sound), so two consecutive
+     * picks never repeat — with a two-sound pool this makes the picks strictly
+     * alternate.</p>
      *
      * @param context used to reach the default SharedPreferences
      * @param bagKey  the preferences key identifying this pool's bag
@@ -139,6 +143,7 @@ public class RingtoneUtils {
     private static Uri pickFromShuffleBag(@NonNull Context context, @NonNull String bagKey,
             @NonNull List<Uri> pool) {
         final SharedPreferences prefs = getDefaultSharedPreferences(context);
+        final String lastPickedKey = bagKey + "_last";
 
         final List<String> poolStrings = new ArrayList<>();
         for (Uri uri : pool) {
@@ -158,11 +163,19 @@ public class RingtoneUtils {
         if (remaining.isEmpty()) {
             remaining.addAll(poolStrings);
             Collections.shuffle(remaining);
+
+            // Never let a fresh bag open with the sound that was just picked;
+            // that would repeat it back-to-back across the refill boundary.
+            final String lastPicked = prefs.getString(lastPickedKey, null);
+            if (remaining.size() > 1 && remaining.get(0).equals(lastPicked)) {
+                Collections.swap(remaining, 0, 1);
+            }
         }
 
         final String picked = remaining.remove(0);
         prefs.edit()
                 .putString(bagKey, TextUtils.join(SHUFFLE_BAG_SEPARATOR, remaining))
+                .putString(lastPickedKey, picked)
                 .apply();
 
         LogUtils.d("ShuffleBag: Picked " + picked + " (" + remaining.size() + " left in bag)");

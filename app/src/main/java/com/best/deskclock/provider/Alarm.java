@@ -29,7 +29,6 @@ import com.best.deskclock.R;
 import com.best.deskclock.data.DataModel;
 import com.best.deskclock.data.Weekdays;
 import com.best.deskclock.utils.AlarmUtils;
-import com.best.deskclock.utils.RingtoneUtils;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -951,11 +950,13 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         result.mFlash = flash;
         result.mLabel = label;
         result.mSyncByLabel = syncByLabel;
-        result.mRingtone = RingtoneUtils.isRandomRingtone(alert)
-            ? RingtoneUtils.getRandomRingtoneUri()
-            : RingtoneUtils.isRandomCustomRingtone(alert)
-            ? RingtoneUtils.getRandomCustomRingtoneUri()
-            : alert;
+        // Remy & Ram Clock: keep the alarm's alert as-is, even for the "random"
+        // sentinels. The concrete sound is drawn exactly once per firing in
+        // AlarmStateManager.setFiredState, so instance creation must not consume
+        // a shuffle-bag entry that would never be played (it would interleave
+        // unplayed draws into the played sequence and break the guarantee that
+        // every ring — first fire or snooze refire — sounds different).
+        result.mRingtone = alert;
         result.mAutoSilenceDuration = autoSilenceDuration;
         result.mSnoozeDuration = snoozeDuration;
         result.mMissedAlarmRepeatLimit = missedAlarmRepeatLimit;
