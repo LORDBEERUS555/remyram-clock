@@ -207,15 +207,15 @@ public class AlarmGroupsDialogFragment extends DialogFragment {
             // have labels — "Work (2 of 3 on)" / "Gym, Early shift".
             List<String> labels = memberLabels.get(categoryId);
             if (labels != null && !labels.isEmpty()) {
-                TextView members = new TextView(requireContext());
-                members.setTypeface(mTypeface);
-                members.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+                TextView memberLabelsView = new TextView(requireContext());
+                memberLabelsView.setTypeface(mTypeface);
+                memberLabelsView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
                 TypedValue secondary = new TypedValue();
                 requireContext().getTheme().resolveAttribute(
                     android.R.attr.textColorSecondary, secondary, true);
-                members.setTextColor(secondary.data);
-                members.setText(TextUtils.join(", ", labels));
-                textColumn.addView(members);
+                memberLabelsView.setTextColor(secondary.data);
+                memberLabelsView.setText(TextUtils.join(", ", labels));
+                textColumn.addView(memberLabelsView);
             }
 
             row.addView(textColumn);
