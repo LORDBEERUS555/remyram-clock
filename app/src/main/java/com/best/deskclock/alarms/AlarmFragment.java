@@ -458,6 +458,19 @@ public final class AlarmFragment extends DeskClockFragment
 
         mBinding.alarmRecyclerView.setAdapter(mItemAdapter);
 
+        // v1.3.2: in grid layouts (tablet / wide landscape) a label section
+        // header spans the full width; alarms keep one span each.
+        if (mBinding.alarmRecyclerView.getLayoutManager() instanceof GridLayoutManager gridLayoutManager) {
+            gridLayoutManager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+                @Override
+                public int getSpanSize(int position) {
+                    return mItemAdapter.isSectionHeader(position)
+                        ? gridLayoutManager.getSpanCount()
+                        : 1;
+                }
+            });
+        }
+
         mItemAdapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
             @Override
             public void onChanged() {
@@ -2030,6 +2043,9 @@ public final class AlarmFragment extends DeskClockFragment
 
         alarm.hour = hour;
         alarm.minutes = minute;
+        // v1.3.2: a newly created alarm starts with the main label (if one is
+        // set), so it lands straight in the main section of the list.
+        alarm.label = SettingsDAO.getMainAlarmLabel(getPrefs());
         alarm.syncByLabel = false;
         alarm.enabled = true;
         alarm.vibrate = SettingsDAO.areAlarmVibrationsEnabledByDefault(getPrefs());
@@ -2309,7 +2325,9 @@ public final class AlarmFragment extends DeskClockFragment
             RecyclerView.LayoutManager layoutManager = parent.getLayoutManager();
             if (layoutManager instanceof GridLayoutManager gridLayoutManager) {
                 int spanCount = gridLayoutManager.getSpanCount();
-                int column = position % spanCount;
+                // v1.3.2: ask the span lookup for the real column — full-span
+                // section headers shift the naive position-based math.
+                int column = gridLayoutManager.getSpanSizeLookup().getSpanIndex(position, spanCount);
 
                 // Formula for having, for example, 10dp on the outside and 5dp on the inside
                 int standardLeft = margin - column * margin / spanCount;

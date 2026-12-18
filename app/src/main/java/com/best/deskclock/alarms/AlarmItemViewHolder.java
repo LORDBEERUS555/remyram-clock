@@ -156,16 +156,22 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         Drawable.ConstantState bgState;
 
         if (mAdapter.isUseExpressiveBackground()) {
-            // Phone in portrait mode
-            int totalCount = mAdapter.getItemCount();
-            this.mItemPosition = position;
-            this.mTotalCount = totalCount;
+            // Phone in portrait mode. v1.3.2: the merged outline is drawn per
+            // label section, not per list — the alarms of one section share a
+            // single continuous outline (top/middle/bottom shapes), and an
+            // alarm standing alone in its section gets the single pill shape.
+            // mItemPosition/mTotalCount are section-relative so the swipe-to-
+            // delete background in the touch helper follows the same outline.
+            int sectionIndex = mAdapter.getSectionIndex(position);
+            int sectionSize = mAdapter.getSectionSize(position);
+            this.mItemPosition = sectionIndex;
+            this.mTotalCount = sectionSize;
 
-            if (totalCount <= 1) {
+            if (sectionSize <= 1) {
                 bgState = mAdapter.getBgSingle();
-            } else if (position == 0) {
+            } else if (sectionIndex == 0) {
                 bgState = mAdapter.getBgTop();
-            } else if (position == totalCount - 1) {
+            } else if (sectionIndex == sectionSize - 1) {
                 bgState = mAdapter.getBgBottom();
             } else {
                 bgState = mAdapter.getBgMiddle();

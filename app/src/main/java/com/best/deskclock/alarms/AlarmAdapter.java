@@ -4,42 +4,92 @@ package com.best.deskclock.alarms;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.HapticFeedbackConstantsCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.best.deskclock.DeskClockApplication;
+import com.best.deskclock.R;
+import com.best.deskclock.data.SettingsDAO;
 import com.best.deskclock.data.Weekdays;
 import com.best.deskclock.databinding.AlarmItemBinding;
+import com.best.deskclock.databinding.AlarmSectionHeaderBinding;
 import com.best.deskclock.provider.Alarm;
 import com.best.deskclock.uidata.UiConfig;
 import com.best.deskclock.utils.ClockUtils;
 import com.best.deskclock.utils.ThemeUtils;
 import com.best.deskclock.utils.Utils;
+import com.google.android.material.color.MaterialColors;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.TimeZone;
 
-public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
+public class AlarmAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     private static final String PAYLOAD_UPDATE_BACKGROUND = "PAYLOAD_UPDATE_BACKGROUND";
     private static final String PAYLOAD_UPDATE_SETTINGS = "PAYLOAD_UPDATE_SETTINGS";
 
+    // v1.3.2: the alarm list is organised into label sections. Each section
+    // renders as a header row followed by its alarm rows.
+    private static final int VIEW_TYPE_ALARM = 0;
+    private static final int VIEW_TYPE_SECTION_HEADER = 1;
+
+    /**
+     * One display row: either a section header ({@code holder == null}) or an
+     * alarm. Alarm rows know their index within their section and the section
+     * size so each section can draw ONE merged outline (top/middle/bottom
+     * shapes), with a standalone alarm getting the single "pill" shape.
+     */
+    private static final class Row {
+        @Nullable final AlarmItemHolder holder;
+        @Nullable final String label;
+        final boolean main;
+        final int indexInSection;
+        final int sectionSize;
+
+        private Row(@Nullable AlarmItemHolder holder, @Nullable String label, boolean main,
+                    int indexInSection, int sectionSize) {
+            this.holder = holder;
+            this.label = label;
+            this.main = main;
+            this.indexInSection = indexInSection;
+            this.sectionSize = sectionSize;
+        }
+
+        static Row header(@Nullable String label, boolean main) {
+            return new Row(null, label, main, 0, 0);
+        }
+
+        static Row alarm(@NonNull AlarmItemHolder holder, @Nullable String label, boolean main,
+                         int indexInSection, int sectionSize) {
+            return new Row(holder, label, main, indexInSection, sectionSize);
+        }
+    }
+
+    private final Context mContext;
     private UiConfig.Fonts mFonts;
     private final UiConfig.DateFormat mDateFormat;
     private final UiConfig.Screen mScreen;
     private final UiConfig.Haptics mHaptics;
     private List<AlarmItemHolder> mItems = new ArrayList<>();
     private List<AlarmItemHolder> mAllItems = new ArrayList<>();
+    private List<Row> mRows = new ArrayList<>();
     private String mCurrentQuery = "";
     private final AlarmStateProvider mStateProvider;
     private Weekdays.Order mWeekdayOrder;
@@ -62,6 +112,7 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
 
         setHasStableIds(true);
 
+        mContext = context.getApplicationContext();
         mFonts = fonts;
         mDateFormat = dateConfig;
         mScreen = screen;
@@ -122,22 +173,34 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
 
     @NonNull
     @Override
-    public AlarmItemViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        AlarmItemBinding binding = AlarmItemBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false);
+    public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        LayoutInflater inflater = LayoutInflater.from(parent.getContext());
 
-        return new AlarmItemViewHolder(binding, this);
+        if (viewType == VIEW_TYPE_SECTION_HEADER) {
+            return new AlarmSectionHeaderViewHolder(
+                AlarmSectionHeaderBinding.inflate(inflater, parent, false));
+        }
+
+        return new AlarmItemViewHolder(AlarmItemBinding.inflate(inflater, parent, false), this);
     }
 
     @Override
-    public void onBindViewHolder(@NonNull AlarmItemViewHolder holder, int position, @NonNull List<Object> payloads) {
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position, @NonNull List<Object> payloads) {
+        if (holder instanceof AlarmSectionHeaderViewHolder headerHolder) {
+            bindSectionHeader(headerHolder, mRows.get(position));
+            return;
+        }
+
+        AlarmItemViewHolder alarmHolder = (AlarmItemViewHolder) holder;
+
         if (!payloads.isEmpty()) {
             if (payloads.contains(PAYLOAD_UPDATE_SETTINGS)) {
-                holder.applySettings();
+                alarmHolder.applySettings();
 
-                AlarmItemHolder itemHolder = mItems.get(position);
-                holder.bind(itemHolder);
+                AlarmItemHolder itemHolder = mRows.get(position).holder;
+                alarmHolder.bind(Objects.requireNonNull(itemHolder));
             } else if (payloads.contains(PAYLOAD_UPDATE_BACKGROUND)) {
-                holder.updateBackground();
+                alarmHolder.updateBackground();
             }
         } else {
             super.onBindViewHolder(holder, position, payloads);
@@ -145,21 +208,160 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
     }
 
     @Override
-    public void onBindViewHolder(@NonNull AlarmItemViewHolder holder, int position) {
-        holder.applySettings();
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+        if (holder instanceof AlarmSectionHeaderViewHolder headerHolder) {
+            bindSectionHeader(headerHolder, mRows.get(position));
+            return;
+        }
 
-        AlarmItemHolder itemHolder = mItems.get(position);
-        holder.bind(itemHolder);
+        AlarmItemViewHolder alarmHolder = (AlarmItemViewHolder) holder;
+        alarmHolder.applySettings();
+
+        alarmHolder.bind(Objects.requireNonNull(mRows.get(position).holder));
+    }
+
+    @Override
+    public int getItemViewType(int position) {
+        return mRows.get(position).holder == null ? VIEW_TYPE_SECTION_HEADER : VIEW_TYPE_ALARM;
     }
 
     @Override
     public int getItemCount() {
-        return mItems.size();
+        return mRows.size();
     }
 
     @Override
     public long getItemId(int position) {
-        return mItems.get(position).itemId;
+        Row row = mRows.get(position);
+
+        if (row.holder != null) {
+            return row.holder.itemId;
+        }
+
+        // Header IDs are negative and derived from the label text so they are
+        // stable across rebuilds and can never collide with an alarm ID.
+        return Long.MIN_VALUE + (row.label == null ? 0L : (row.label.hashCode() & 0x7fffffffL) + 1L);
+    }
+
+    public boolean isSectionHeader(int position) {
+        return position >= 0 && position < mRows.size() && mRows.get(position).holder == null;
+    }
+
+    /** Index of the alarm at {@code position} within its own label section. */
+    public int getSectionIndex(int position) {
+        if (position < 0 || position >= mRows.size()) {
+            return 0;
+        }
+        return mRows.get(position).indexInSection;
+    }
+
+    /** Number of alarms in the label section the row at {@code position} belongs to. */
+    public int getSectionSize(int position) {
+        if (position < 0 || position >= mRows.size()) {
+            return 1;
+        }
+        return Math.max(1, mRows.get(position).sectionSize);
+    }
+
+    private void bindSectionHeader(@NonNull AlarmSectionHeaderViewHolder holder, @NonNull Row row) {
+        Context context = holder.itemView.getContext();
+        String title = row.label != null
+            ? row.label
+            : context.getString(R.string.label_section_no_label);
+        int pinColor = MaterialColors.getColor(
+            holder.itemView, com.google.android.material.R.attr.colorPrimary, Color.BLACK);
+
+        holder.itemView.setContentDescription(row.main
+            ? title + " · " + context.getString(R.string.label_section_main)
+            : title);
+
+        final String label = row.label;
+        holder.bind(title, row.main, mFonts.bold(), pinColor, label == null ? null : v -> {
+            Utils.performHapticFeedback(
+                v, mHaptics.isVibrationsEnabled(), HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+            toggleMainLabel(label);
+            return true;
+        });
+    }
+
+    /**
+     * Long-press on a label section header: mark that label as the main one
+     * (pinned to the top; new alarms start with it), or clear it when the
+     * section already is the main one.
+     */
+    private void toggleMainLabel(@NonNull String label) {
+        SharedPreferences prefs = DeskClockApplication.getDefaultSharedPreferences(mContext);
+
+        if (label.equals(SettingsDAO.getMainAlarmLabel(prefs))) {
+            SettingsDAO.setMainAlarmLabel(prefs, "");
+            Toast.makeText(mContext, R.string.main_label_cleared, Toast.LENGTH_SHORT).show();
+        } else {
+            SettingsDAO.setMainAlarmLabel(prefs, label);
+            Toast.makeText(mContext, mContext.getString(R.string.main_label_set, label),
+                Toast.LENGTH_SHORT).show();
+        }
+
+        rebuildRows();
+        notifyDataSetChanged();
+    }
+
+    @Nullable
+    private static String sectionKeyOf(@Nullable String label) {
+        if (label == null) {
+            return null;
+        }
+
+        String trimmed = label.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /**
+     * Regroups the (already sorted) alarm list into label sections: the main
+     * label's section first, the remaining labelled sections alphabetically,
+     * and the no-label section last. Order within a section is the list's
+     * existing order, untouched.
+     */
+    private void rebuildRows() {
+        List<Row> rows = new ArrayList<>();
+
+        if (!mItems.isEmpty()) {
+            SharedPreferences prefs = DeskClockApplication.getDefaultSharedPreferences(mContext);
+            final String mainLabel = SettingsDAO.getMainAlarmLabel(prefs);
+
+            Map<String, List<AlarmItemHolder>> byLabel = new LinkedHashMap<>();
+            for (AlarmItemHolder holder : mItems) {
+                String key = sectionKeyOf(holder.item.label);
+                byLabel.computeIfAbsent(key, k -> new ArrayList<>()).add(holder);
+            }
+
+            List<String> keys = new ArrayList<>(byLabel.keySet());
+            keys.sort((a, b) -> {
+                boolean aMain = a != null && a.equals(mainLabel);
+                boolean bMain = b != null && b.equals(mainLabel);
+                if (aMain != bMain) {
+                    return aMain ? -1 : 1;
+                }
+                if (a == null) {
+                    return 1;
+                }
+                if (b == null) {
+                    return -1;
+                }
+                return String.CASE_INSENSITIVE_ORDER.compare(a, b);
+            });
+
+            for (String key : keys) {
+                List<AlarmItemHolder> section = byLabel.get(key);
+                boolean isMain = key != null && key.equals(mainLabel);
+
+                rows.add(Row.header(key, isMain));
+                for (int i = 0; i < section.size(); i++) {
+                    rows.add(Row.alarm(section.get(i), key, isMain, i, section.size()));
+                }
+            }
+        }
+
+        mRows = rows;
     }
 
     public void updateConfiguration(@NonNull UiConfig.Fonts fonts, boolean is24HourMode, @NonNull Weekdays.Order weekdayOrder) {
@@ -231,37 +433,74 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
             }
         }
 
+        rebuildRows();
+
         notifyDataSetChanged();
     }
 
     public void removeItem(@NonNull AlarmItemHolder itemHolder) {
         mAllItems.remove(itemHolder);
 
-        int position = mItems.indexOf(itemHolder);
+        // Find the alarm's display row (and whether its section survives)
+        // before mutating, so the removal can be notified precisely.
+        int rowPosition = RecyclerView.NO_POSITION;
+        boolean sectionSurvives = false;
 
-        if (position != -1) {
-            mItems.remove(position);
-            notifyItemRemoved(position);
+        for (int i = 0; i < mRows.size(); i++) {
+            Row row = mRows.get(i);
+            if (row.holder == itemHolder) {
+                rowPosition = i;
+                sectionSurvives = row.sectionSize > 1;
+                break;
+            }
+        }
+
+        mItems.remove(itemHolder);
+        rebuildRows();
+
+        if (rowPosition == RecyclerView.NO_POSITION || !sectionSurvives) {
+            // The whole section went away with this alarm (or the row was not
+            // displayed): fall back to a full refresh.
+            notifyDataSetChanged();
+        } else {
+            notifyItemRemoved(rowPosition);
+            // Section-mates may have changed shape (top/middle/bottom).
+            notifyItemRangeChanged(0, getItemCount(), PAYLOAD_UPDATE_BACKGROUND);
         }
     }
 
     public void swapItems(int fromPosition, int toPosition) {
-        if (fromPosition < toPosition) {
-            for (int i = fromPosition; i < toPosition; i++) {
-                Collections.swap(mItems, i, i + 1);
-            }
-        } else {
-            for (int i = fromPosition; i > toPosition; i--) {
-                Collections.swap(mItems, i, i - 1);
-            }
+        if (fromPosition < 0 || toPosition < 0
+            || fromPosition >= mRows.size() || toPosition >= mRows.size()) {
+            return;
         }
+
+        Row fromRow = mRows.get(fromPosition);
+        Row toRow = mRows.get(toPosition);
+
+        // Headers never move; the touch helper already refuses to target
+        // them, this is a safety net.
+        if (fromRow.holder == null || toRow.holder == null) {
+            return;
+        }
+
+        int fromIndex = mItems.indexOf(fromRow.holder);
+        int toIndex = mItems.indexOf(toRow.holder);
+
+        if (fromIndex == -1 || toIndex == -1) {
+            return;
+        }
+
+        Collections.swap(mItems, fromIndex, toIndex);
 
         if (mCurrentQuery.trim().isEmpty()) {
             mAllItems = new ArrayList<>(mItems);
         }
 
+        rebuildRows();
+
         notifyItemMoved(fromPosition, toPosition);
-        notifyItemRangeChanged(0, mItems.size(), PAYLOAD_UPDATE_BACKGROUND);
+        notifyItemRangeChanged(0, getItemCount(), PAYLOAD_UPDATE_BACKGROUND);
     }
 
     public List<AlarmItemHolder> getItems() {

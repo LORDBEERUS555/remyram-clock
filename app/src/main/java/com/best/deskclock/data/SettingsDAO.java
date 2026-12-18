@@ -1210,6 +1210,27 @@ public final class SettingsDAO {
     }
 
     /**
+     * v1.3.2: the label Mal marked as his MAIN label. Its section is pinned
+     * to the top of the alarm list and newly created alarms start with it.
+     * Stored as a plain preference — labels live on the alarm rows
+     * themselves, so no database change is needed.
+     *
+     * @return the main label, or an empty string when none is set.
+     */
+    @NonNull
+    public static String getMainAlarmLabel(@NonNull SharedPreferences prefs) {
+        final String label = prefs.getString(KEY_MAIN_ALARM_LABEL, "");
+        return label == null ? "" : label;
+    }
+
+    /**
+     * Sets (or, with an empty string, clears) the main alarm label.
+     */
+    public static void setMainAlarmLabel(@NonNull SharedPreferences prefs, @NonNull String label) {
+        prefs.edit().putString(KEY_MAIN_ALARM_LABEL, label).apply();
+    }
+
+    /**
      * @return {@code true} if the app should automatically switch to a newly created category tab; {@code false} otherwise.
      */
     public static boolean shouldSwitchToNewCategory(@NonNull SharedPreferences prefs) {

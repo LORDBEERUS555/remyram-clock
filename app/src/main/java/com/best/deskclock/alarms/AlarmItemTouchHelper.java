@@ -232,6 +232,11 @@ public class AlarmItemTouchHelper extends ItemTouchHelper.SimpleCallback {
 
     @Override
     public int getDragDirs(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
+        // v1.3.2: label section headers are never draggable.
+        if (!(viewHolder instanceof AlarmItemViewHolder)) {
+            return 0;
+        }
+
         if (!mContract.canDrag() || mIsTouchingClock) {
             return 0;
         } else if (mScreen.isTablet() || mScreen.isLandscape()) {
@@ -252,6 +257,12 @@ public class AlarmItemTouchHelper extends ItemTouchHelper.SimpleCallback {
     @Override
     public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder,
                           @NonNull RecyclerView.ViewHolder target) {
+
+        // v1.3.2: an alarm can only be dragged within its own label section —
+        // a section header is never a drag target, so a drag stops at it.
+        if (!(viewHolder instanceof AlarmItemViewHolder) || !(target instanceof AlarmItemViewHolder)) {
+            return false;
+        }
 
         int fromPosition = viewHolder.getBindingAdapterPosition();
         int toPosition = target.getBindingAdapterPosition();

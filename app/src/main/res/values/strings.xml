@@ -1702,4 +1702,8 @@
     <string name="make_me_your_clock_summary">Turn off the other Clock app so Remy &amp; Ram Clock is your only clock</string>
     <string name="make_me_your_clock_steps">Android won\'t let one app turn off another, so this part is your taps:\n\n1. Open Android Settings\n2. Tap Apps\n3. Tap See all apps\n4. Find the other Clock app (not Remy &amp; Ram Clock)\n5. Tap Disable, then confirm\n\nThat\'s it — Remy &amp; Ram Clock becomes your only clock. You can undo it any time in the same place (Enable).\n\nTip: delete that app\'s alarms first, or they may still be set.</string>
     <string name="open_android_app_settings">Open Android app settings</string>
+    <string name="label_section_no_label">No label</string>
+    <string name="label_section_main">Main label</string>
+    <string name="main_label_set">%1$s is now your main label. New alarms will start with it.</string>
+    <string name="main_label_cleared">Main label cleared</string>
 </resources>
