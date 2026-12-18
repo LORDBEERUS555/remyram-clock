@@ -269,7 +269,7 @@ public class AlarmAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             ? row.label
             : context.getString(R.string.label_section_no_label);
         int pinColor = MaterialColors.getColor(
-            holder.itemView, com.google.android.material.R.attr.colorPrimary, Color.BLACK);
+            holder.itemView, androidx.appcompat.R.attr.colorPrimary, Color.BLACK);
 
         holder.itemView.setContentDescription(row.main
             ? title + " · " + context.getString(R.string.label_section_main)
