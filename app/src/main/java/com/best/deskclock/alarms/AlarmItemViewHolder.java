@@ -14,6 +14,7 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
+import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -21,6 +22,7 @@ import androidx.core.view.HapticFeedbackConstantsCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.best.deskclock.R;
+import com.best.deskclock.base.AppExecutors;
 import com.best.deskclock.data.Weekdays;
 import com.best.deskclock.databinding.AlarmItemBinding;
 import com.best.deskclock.provider.Alarm;
@@ -33,7 +35,9 @@ import com.best.deskclock.utils.ThemeUtils;
 import com.best.deskclock.utils.Utils;
 
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Calendar;
+import java.util.List;
 import java.util.TimeZone;
 
 /**
@@ -177,17 +181,54 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
     }
 
     private void bindAlarmLabel(@NonNull Context context, @NonNull Alarm alarm) {
-        if (alarm.label == null || alarm.label.isEmpty()) {
+        final boolean hasLabel = alarm.label != null && !alarm.label.isEmpty();
+        final boolean hasCustomGroup = alarm.categoryIds != null
+            && Arrays.stream(alarm.categoryIds).anyMatch(id -> id != Alarm.DEFAULT_CATEGORY_ID);
+
+        // v1.3.1: the row header shows the label AND the group name(s)
+        // together so an alarm is identifiable at a glance. Plain alarms
+        // (no label, Default group only) keep the old hidden header.
+        if (!hasLabel && !hasCustomGroup) {
             mBinding.alarmLabel.setVisibility(GONE);
             return;
         }
 
         Typeface typeface = alarm.enabled ? mAdapter.getFonts().bold() : mAdapter.getFonts().general();
-
         mBinding.alarmLabel.setTypeface(typeface);
-        mBinding.alarmLabel.setText(alarm.label);
         mBinding.alarmLabel.setVisibility(VISIBLE);
-        mBinding.alarmLabel.setContentDescription(context.getString(R.string.label_description) + " " + alarm.label);
+
+        // Provisional text until the group names resolve.
+        if (hasLabel) {
+            mBinding.alarmLabel.setText(alarm.label);
+            mBinding.alarmLabel.setContentDescription(context.getString(R.string.label_description) + " " + alarm.label);
+        } else {
+            mBinding.alarmLabel.setText("");
+            mBinding.alarmLabel.setContentDescription(null);
+        }
+
+        final long alarmId = alarm.id;
+        final String label = hasLabel ? alarm.label : null;
+        final long[] categoryIds = alarm.categoryIds;
+        final Context appContext = context.getApplicationContext();
+        final String defaultName = context.getString(R.string.label_default);
+
+        AppExecutors.getDiskIO().execute(() -> {
+            List<String> names = Alarm.getCategoryNames(
+                appContext.getContentResolver(), categoryIds, defaultName);
+            final String groupText = TextUtils.join(", ", names);
+            final String finalText = label != null ? label + " · " + groupText : groupText;
+
+            AppExecutors.getMainThread().post(() -> {
+                // The holder may have been recycled onto another alarm.
+                if (mItemHolder == null || mItemHolder.item == null
+                    || mItemHolder.item.id != alarmId) {
+                    return;
+                }
+                mBinding.alarmLabel.setText(finalText);
+                mBinding.alarmLabel.setVisibility(VISIBLE);
+                mBinding.alarmLabel.setContentDescription(finalText);
+            });
+        });
     }
 
     private void bindOnOffSwitch(@NonNull Alarm alarm) {

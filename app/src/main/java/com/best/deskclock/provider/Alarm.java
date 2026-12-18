@@ -36,6 +36,7 @@ import java.util.Calendar;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.TimeZone;
 
@@ -698,6 +699,56 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         }
 
         return categories;
+    }
+
+    /**
+     * Resolves category (alarm group) IDs to display names, in display order:
+     * the virtual "Default" group first (it has no row in the categories
+     * table), then custom groups in their sort order. A null or empty ID
+     * array resolves to just the Default group, matching how alarms store
+     * "no group" everywhere else in the app.
+     *
+     * @param defaultName localized name for the Default group
+     */
+    @NonNull
+    public static List<String> getCategoryNames(@NonNull ContentResolver cr,
+                                                long[] categoryIds,
+                                                @NonNull String defaultName) {
+        List<String> names = new ArrayList<>();
+
+        if (categoryIds == null || categoryIds.length == 0) {
+            names.add(defaultName);
+            return names;
+        }
+
+        boolean hasDefault = false;
+        List<Long> customIds = new ArrayList<>();
+        for (long id : categoryIds) {
+            if (id == DEFAULT_CATEGORY_ID) {
+                hasDefault = true;
+            } else {
+                customIds.add(id);
+            }
+        }
+
+        if (hasDefault) {
+            names.add(defaultName);
+        }
+
+        if (!customIds.isEmpty()) {
+            LinkedHashMap<Long, String> all = getCategories(cr);
+            for (Map.Entry<Long, String> entry : all.entrySet()) {
+                if (customIds.contains(entry.getKey())) {
+                    names.add(entry.getValue());
+                }
+            }
+        }
+
+        if (names.isEmpty()) {
+            names.add(defaultName);
+        }
+
+        return names;
     }
 
     /**

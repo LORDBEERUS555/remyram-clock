@@ -10,6 +10,7 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.widget.LinearLayout;
@@ -32,6 +33,7 @@ import com.best.deskclock.utils.ThemeUtils;
 import com.best.deskclock.utils.Utils;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -123,8 +125,12 @@ public class AlarmGroupsDialogFragment extends DialogFragment {
             LinkedHashMap<Long, String> groups = Alarm.getCategories(cr);
             // categoryId -> [memberCount, enabledCount]
             Map<Long, int[]> counts = new LinkedHashMap<>();
+            // categoryId -> labels of member alarms (v1.3.1: shown under
+            // each group name so members are identifiable at a glance)
+            Map<Long, List<String>> memberLabels = new LinkedHashMap<>();
             for (Long id : groups.keySet()) {
                 counts.put(id, new int[]{0, 0});
+                memberLabels.put(id, new ArrayList<>());
             }
             for (Alarm alarm : Alarm.getAlarms(cr, null)) {
                 if (alarm.categoryIds == null) {
@@ -137,20 +143,24 @@ public class AlarmGroupsDialogFragment extends DialogFragment {
                         if (alarm.enabled) {
                             c[1]++;
                         }
+                        if (alarm.label != null && !alarm.label.isEmpty()) {
+                            memberLabels.get(categoryId).add(alarm.label);
+                        }
                     }
                 }
             }
 
             AppExecutors.getMainThread().post(() -> {
                 if (mBinding != null && isAdded()) {
-                    populate(groups, counts);
+                    populate(groups, counts, memberLabels);
                 }
             });
         });
     }
 
     private void populate(@NonNull LinkedHashMap<Long, String> groups,
-                          @NonNull Map<Long, int[]> counts) {
+                          @NonNull Map<Long, int[]> counts,
+                          @NonNull Map<Long, List<String>> memberLabels) {
         LinearLayout container = mBinding.multiSelectionListOptions;
         container.removeAllViews();
 
@@ -181,14 +191,34 @@ public class AlarmGroupsDialogFragment extends DialogFragment {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
+            LinearLayout textColumn = new LinearLayout(requireContext());
+            textColumn.setOrientation(LinearLayout.VERTICAL);
+            textColumn.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
             TextView label = new TextView(requireContext());
             label.setTypeface(mTypeface);
             label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             label.setText(getString(R.string.group_member_count,
                 entry.getValue(), enabledCount, members));
-            label.setLayoutParams(new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            row.addView(label);
+            textColumn.addView(label);
+
+            // v1.3.1: member labels under the group name, when members
+            // have labels — "Work (2 of 3 on)" / "Gym, Early shift".
+            List<String> labels = memberLabels.get(categoryId);
+            if (labels != null && !labels.isEmpty()) {
+                TextView members = new TextView(requireContext());
+                members.setTypeface(mTypeface);
+                members.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+                TypedValue secondary = new TypedValue();
+                requireContext().getTheme().resolveAttribute(
+                    android.R.attr.textColorSecondary, secondary, true);
+                members.setTextColor(secondary.data);
+                members.setText(TextUtils.join(", ", labels));
+                textColumn.addView(members);
+            }
+
+            row.addView(textColumn);
 
             MaterialSwitch toggle = new MaterialSwitch(requireContext());
             // Derived state: ON only if the group has members and all are on.

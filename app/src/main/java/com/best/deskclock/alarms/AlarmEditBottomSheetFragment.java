@@ -1455,6 +1455,11 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
                 mAlarm.label = bundle.getString(LabelDialogFragment.RESULT_LABEL);
                 mAlarm.syncByLabel = bundle.getBoolean(LabelDialogFragment.RESULT_SYNC, false);
                 bindLabel();
+                // v1.3.1: the Group row also shows the label — refresh it.
+                if (isAdded()) {
+                    Context appContext = requireContext().getApplicationContext();
+                    updateCategoryText(appContext, appContext.getContentResolver(), mAlarm.categoryIds);
+                }
             });
 
         childFragmentManager.setFragmentResultListener(VibrationPatternDialogFragment.REQUEST_KEY, this,
@@ -1683,9 +1688,19 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         mBinding.scheduleAlarm.setText(getString(text));
     }
 
+    // v1.3.1: the Group row shows the group name(s) AND this alarm's label
+    // together (e.g. "Work · Gym") so the row identifies the alarm, not
+    // just its group.
+    private String categoryTextWithLabel(@NonNull String groupNames) {
+        if (mAlarm.label == null || mAlarm.label.isEmpty()) {
+            return groupNames;
+        }
+        return groupNames + " · " + mAlarm.label;
+    }
+
     private void updateCategoryText(@NonNull Context appContext, @NonNull ContentResolver contentResolver, long[] categoryIds) {
         if (categoryIds == null || categoryIds.length == 0) {
-            mBinding.categoryValue.setText(R.string.label_default);
+            mBinding.categoryValue.setText(categoryTextWithLabel(getString(R.string.label_default)));
             mAlarm.categoryIds = new long[]{Alarm.DEFAULT_CATEGORY_ID};
             return;
         }
@@ -1740,10 +1755,10 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
             AppExecutors.getMainThread().post(() -> {
                 if (mBinding != null && isAdded()) {
                     if (names.isEmpty()) {
-                        mBinding.categoryValue.setText(R.string.label_default);
+                        mBinding.categoryValue.setText(categoryTextWithLabel(getString(R.string.label_default)));
                         mAlarm.categoryIds = new long[]{Alarm.DEFAULT_CATEGORY_ID};
                     } else {
-                        mBinding.categoryValue.setText(finalNames);
+                        mBinding.categoryValue.setText(categoryTextWithLabel(finalNames));
                     }
                 }
             });

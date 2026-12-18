@@ -14,6 +14,11 @@ import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.Button;
@@ -43,7 +48,9 @@ import com.google.android.material.checkbox.MaterialCheckBox;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -216,15 +223,30 @@ public class AlarmCategoryDialogFragment extends DialogFragment {
                 }
             }
 
+            // v1.3.1: member labels per group, shown under each group
+            // name in the picker so groups are identifiable at a glance.
+            Map<Long, List<String>> memberLabels = new LinkedHashMap<>();
+            for (Alarm alarm : Alarm.getAlarms(cr, null)) {
+                if (alarm.categoryIds == null || alarm.label == null || alarm.label.isEmpty()) {
+                    continue;
+                }
+                for (long categoryId : alarm.categoryIds) {
+                    memberLabels.computeIfAbsent(categoryId, k -> new ArrayList<>())
+                        .add(alarm.label);
+                }
+            }
+
             AppExecutors.getMainThread().post(() -> {
                 if (mBinding != null && isAdded()) {
-                    populateCheckBoxes(ids, names, typeface);
+                    populateCheckBoxes(ids, names, memberLabels, typeface);
                 }
             });
         });
     }
 
-    private void populateCheckBoxes(@NonNull List<Long> ids, @NonNull List<String> names, @NonNull Typeface typeface) {
+    private void populateCheckBoxes(@NonNull List<Long> ids, @NonNull List<String> names,
+                                    @NonNull Map<Long, List<String>> memberLabels,
+                                    @NonNull Typeface typeface) {
         int paddingStart = (int) dpToPx(20, getResources().getDisplayMetrics());
         int minHeight = (int) dpToPx(48, getResources().getDisplayMetrics());
 
@@ -250,7 +272,24 @@ public class AlarmCategoryDialogFragment extends DialogFragment {
             MaterialCheckBox checkBox = new MaterialCheckBox(requireContext());
             checkBox.setId(View.generateViewId());
             checkBox.setLayoutParams(params);
-            checkBox.setText(categoryName);
+            // v1.3.1: group name on the first line, member labels in a
+            // smaller dimmer second line when the group has labelled alarms.
+            List<String> labels = memberLabels.get(categoryId);
+            if (labels != null && !labels.isEmpty()) {
+                SpannableStringBuilder spanned = new SpannableStringBuilder(categoryName);
+                spanned.append("\n").append(TextUtils.join(", ", labels));
+                int labelStart = categoryName.length() + 1;
+                spanned.setSpan(new RelativeSizeSpan(0.8f),
+                    labelStart, spanned.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                TypedValue secondary = new TypedValue();
+                requireContext().getTheme().resolveAttribute(
+                    android.R.attr.textColorSecondary, secondary, true);
+                spanned.setSpan(new ForegroundColorSpan(secondary.data),
+                    labelStart, spanned.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                checkBox.setText(spanned);
+            } else {
+                checkBox.setText(categoryName);
+            }
             checkBox.setTag(categoryId);
             checkBox.setTypeface(typeface);
             checkBox.setPadding(paddingStart, 0, 0, 0);
