@@ -1,0 +1,40 @@
+Zegar to dbająca o prywatność aplikacja zegara typu open source, oparta na AOSP.
+Nie wymaga uprawnień do korzystania z internetu, dzięki czemu działa w 100% w trybie offline.
+
+Funkcje:
+<ul>
+<li>Ustawianie alarmów na konkretną datę;</li>
+<li>Ustawianie alarmów dla określonej strefy czasowej;</li>
+<li>Wyłączanie lub odkładanie alarmów poprzez:</li>
+<ul>
+<li>Obsługę gestów odwrócenia lub potrząśnięcia urządzeniem;</li>
+<li>Użycie przycisku zasilania lub regulacji głośności;</li>
+<li>Rozwiązanie zadania matematycznego.</li>
+</ul>
+<li>Uruchamianie alarmu nawet po wyłączeniu urządzenia (tylko w przypadku niektórych urządzeń z procesorem Snapdragon)</li>
+<ul>
+<li>Niestety, funkcja ta może nie działać na niektórych urządzeniach, mimo obecności aplikacji systemowej <i>"com.qualcomm.qti.poweroffalarm"</i>.</li>
+</ul>
+<li>Zaawansowane sortowanie alarmów;</li>
+<li>Usuwanie alarmu gestem przesunięcia;</li>
+<li>Duplikowanie alarmów;</li>
+<li>Możliwość nadania własnej nazwy alarmowi;</li>
+<li>Wybór własnego dźwięku alarmu;</li>
+<li>Odtwarzanie dźwięków alarmu w trybie losowym;</li>
+<li>Motyw jasny, ciemny lub systemowy;</li>
+<li>Tryb AMOLED dla motywu ciemnego;</li>
+<li>Możliwość dostosowania interfejsu;</li>
+<li>Styl zegara cyfrowego lub analogowego;</li>
+<li>Wyświetlanie czasu lokalnego (domowego) podczas podróży;</li>
+<li>Wyświetlanie czasu w wielu miastach na świecie;</li>
+<li>Wbudowany minutnik i stoper;</li>
+<li>Obsługa powiadomień z aktualizacjami w czasie rzeczywistym dla minutnika i stopera;</li>
+<li>Możliwość udostępniania wyników stopera kontaktom;</li>
+<li>Konfigurowalny wygaszacz ekranu;</li>
+<li>Nowoczesne widżety;</li>
+<li>Możliwość dostosowania widżetów;</li>
+<li>Obsługa kafelków w szybkich ustawieniach (dla systemu Android 7 lub nowszego);</li>
+<li>Tworzenie kopii zapasowych i przywracanie danych aplikacji (z wyjątkiem własnych dźwięków alarmu);</li>
+<li>Styl Material Design;</li>
+<li>Dynamiczne kolory (dla systemu Android 12 lub nowszego);</li>
+</ul>

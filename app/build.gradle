@@ -1,0 +1,112 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "ca.luxsoftware.remyramclock"
+        minSdk = 23
+        targetSdk = 37
+        versionCode = 100
+        versionName = '1.0'
+        ndk {
+            abiFilters = ['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64']
+        }
+    }
+
+    def keystorePropertiesFile = rootProject.file("keystore.properties")
+    def keystoreProperties = new Properties()
+    if (keystorePropertiesFile.exists()) {
+        keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePropertiesFile.exists()) {
+                storeFile = file("$rootDir/keystore.jks")
+                storePassword = keystoreProperties["storePassword"]
+                keyAlias = keystoreProperties["keyAlias"]
+                keyPassword = keystoreProperties["keyPassword"]
+            } else {
+                println "Keystore properties file not found. No signing configuration will be applied."
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            debuggable = false
+            manifestPlaceholders = [appName: "@string/app_label"]
+            if (keystorePropertiesFile.exists()) {
+                signingConfig = signingConfigs.findByName("release")
+            } else {
+                signingConfig = null
+            }
+            buildConfigField "boolean", "IS_DEBUG_BUILD", "false"
+            buildConfigField "boolean", "IS_NIGHTLY_BUILD", "false"
+            buildConfigField "String", "COMMIT_NUMBER", "\"\""
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+
+        debug {
+            manifestPlaceholders = [appName: "@string/app_label_debug"]
+            versionNameSuffix = "-debug"
+            applicationIdSuffix = ".debug"
+            buildConfigField "boolean", "IS_DEBUG_BUILD", "true"
+            buildConfigField "boolean", "IS_NIGHTLY_BUILD", "false"
+            buildConfigField "String", "COMMIT_NUMBER", "\"\""
+        }
+    }
+
+    androidComponents {
+        onVariants(selector().all()) { variant ->
+            def versionName = android.defaultConfig.versionName
+            def buildTypeConfig = android.buildTypes.findByName(variant.buildType)
+            def versionNameSuffix = buildTypeConfig != null ? buildTypeConfig.versionNameSuffix : null
+            def suffix = versionNameSuffix ?: (keystorePropertiesFile.exists() ? "-release" : "-unsigned")
+            def outputFileName = "RemyRamClock_${versionName}${suffix}.apk"
+
+            variant.outputs.forEach { output ->
+                output.outputFileName.set(outputFileName)
+            }
+        }
+    }
+
+    lintOptions {
+        abortOnError = false
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig = true
+        viewBinding = true
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    ndkVersion = '30.0.16248370'
+
+    namespace = 'com.best.deskclock'
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.19.1'
+    implementation 'androidx.documentfile:documentfile:1.1.0'
+    implementation 'androidx.media3:media3-exoplayer:1.11.1'
+    implementation 'androidx.media3:media3-common:1.11.1'
+    implementation 'androidx.preference:preference:1.2.1'
+    implementation 'androidx.recyclerview:recyclerview:1.4.0'
+    implementation 'com.google.android.material:material:1.14.0'
+    implementation 'com.github.martin-stone:hsv-alpha-color-picker-android:3.1.0'
+}
